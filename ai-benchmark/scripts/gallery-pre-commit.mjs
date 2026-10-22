@@ -78,11 +78,14 @@ function main() {
       env: generatorEnv,
     });
     if (!existsSync(output) || !statSync(output).isFile()) throw new Error('The staged generator did not produce data.js.');
+    const refreshWorktree = entries.some(entry => entry.name === generated)
+      && !git(['diff-files', '--name-only', '-z', '--', generated]);
     const oid = git(['hash-object', '-w', '--no-filters', '--', output]).trim();
     git(['-c', 'core.splitIndex=false', 'update-index', '--no-split-index', '--add', '--cacheinfo', `100644,${oid},${generated}`]);
     writeFileSync(lock, readFileSync(snapshotIndex));
     renameSync(lock, index);
     ownsLock = false;
+    if (refreshWorktree) copyFileSync(output, path.join(root, generated));
   } finally {
     if (ownsLock) rmSync(lock, { force: true });
     if (temporary) rmSync(temporary, { recursive: true, force: true });

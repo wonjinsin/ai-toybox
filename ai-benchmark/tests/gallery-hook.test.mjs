@@ -98,34 +98,38 @@ function withoutGenerated(entries) {
   return entries.filter(entry => !entry.endsWith(`\t${generated}`));
 }
 
-test('partial staging uses staged sources, generator and imported module without changing the worktree', async t => {
+test('partial staging uses staged sources, generator and imported module while preserving unstaged worktree edits', async t => {
   const f = await fixture(t);
   await f.save(source, 'staged source');
   f.git('add', '--', source);
   await f.save(source, 'unstaged source');
   await f.save(generator, "throw new Error('unstaged generator must never execute');\n");
   await f.save(modulePath, "throw new Error('unstaged module must never execute');\n");
+  await f.save(generated, 'unstaged generated output');
   const before = f.entries();
   succeeded(f.execute({ cwd: path.join(f.root, project, 'gallery') }));
   assert.deepEqual(f.stagedData(), { marker: 'staged module', runs: [['model 한글 space', 'staged source']] });
   assert.deepEqual(withoutGenerated(f.entries()), withoutGenerated(before));
   assert.equal(await readFile(path.join(f.root, source), 'utf8'), 'unstaged source');
-  assert.equal(await readFile(path.join(f.root, generated), 'utf8'), 'original generated output');
+  assert.equal(await readFile(path.join(f.root, generated), 'utf8'), 'unstaged generated output');
   assert.match(await readFile(path.join(f.root, generator), 'utf8'), /unstaged generator/);
   assert.match(await readFile(path.join(f.root, modulePath), 'utf8'), /unstaged module/);
 });
 
-test('Git includes the generated snapshot in the same commit without committing unstaged edits', async t => {
+test('Git commits the staged snapshot and refreshes the local gallery without committing unstaged sources', async t => {
   const f = await fixture(t);
   succeeded(f.install());
   await f.save(source, 'staged for commit');
   f.git('add', '--', source);
   await f.save(source, 'remaining unstaged');
+  await f.save(`${project}/runs/v1/new run/run.json`, 'new staged run');
+  f.git('add', '--', `${project}/runs/v1/new run/run.json`);
   f.git('commit', '-m', 'Verify generated snapshot');
   const committed = JSON.parse(f.git('show', `HEAD:${generated}`));
-  assert.deepEqual(committed.runs, [['model 한글 space', 'staged for commit']]);
+  assert.deepEqual(committed.runs, [['model 한글 space', 'staged for commit'], ['new run', 'new staged run']]);
   assert.equal(f.git('show', `HEAD:${source}`), 'staged for commit');
   assert.equal(await readFile(path.join(f.root, source), 'utf8'), 'remaining unstaged');
+  assert.equal(await readFile(path.join(f.root, generated), 'utf8'), f.git('show', `HEAD:${generated}`));
 });
 
 test('staged generator and module edits take effect before they are committed', async t => {
