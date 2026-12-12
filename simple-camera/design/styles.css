@@ -22,8 +22,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .screen { position: relative; width: 390px; height: 844px; overflow: hidden; }
 
-/* Photo area: the exact full-screen (9:16) capture frame, never covered by tints. */
-.photo { position: absolute; left: 0; width: 390px; height: 693px; overflow: hidden; background: #2A2A2C; }
+/* Photo area: the exact 3:4 capture frame, never covered by tints. */
+.photo { position: absolute; left: 0; width: 390px; height: 520px; overflow: hidden; background: #2A2A2C; }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .photo.at-top { top: 0; }
 .photo.below-nav { top: 100px; }
@@ -37,13 +37,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Bottom sheet overlaps the photo by 12pt so its rounded corners read. */
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
-.sheet.camera { top: 681px; }
+.sheet.camera { top: 508px; }
+.sheet.edit { top: 608px; }
 
-/* Correction method picker: one material group floating over the photo; grows sideways as methods are added. */
-.picker { position: absolute; left: 16px; right: 16px; display: flex; }
-.picker-group { display: flex; align-items: center; gap: 4px; height: 44px; padding: 4px; border-radius: 22px; background: var(--scrim); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #FFFFFF; }
-.picker-label { padding: 0 8px 0 10px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.86); }
-.chip { position: relative; height: 36px; padding: 0 16px; border-radius: 18px; font-size: 15px; font-weight: 600; color: #FFFFFF; display: flex; align-items: center; white-space: nowrap; }
+/* Correction method picker: sits in the sheet, centered between photo and shutter; scrolls sideways once more methods are added. */
+.picker { position: absolute; left: 16px; right: 16px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.picker-label { margin-right: 4px; font-size: 13px; font-weight: 600; color: var(--label-2); }
+.chip { position: relative; height: 36px; padding: 0 18px; border-radius: 18px; background: var(--grouped); font-size: 15px; font-weight: 600; color: var(--label); display: flex; align-items: center; white-space: nowrap; }
 .chip::after { content: ""; position: absolute; inset: -4px 0; }
 .chip[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
 
@@ -60,7 +60,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nav-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
 .back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--label); }
 .save { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 600; }
-.compare-pin { position: absolute; right: 12px; top: 12px; }
+.compare-pin { position: absolute; right: 12px; bottom: 24px; }
 
 
 /* Permission screen. */
