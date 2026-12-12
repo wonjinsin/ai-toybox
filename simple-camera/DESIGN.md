@@ -1,183 +1,277 @@
 ---
 name: simple-camera
-description: 자연스러운 피부 보정을 상용 뷰티 앱과 나란히 비교하기 위한 iOS 카메라
+description: 피부 보정 방식을 골라 찍는 iOS 뷰티 카메라 (1단계 화면)
 colors:
-  oled-black: "#000000"
-  toast-surface: "#1C1C1E"
-  overlay-light: "rgba(255,255,255,0.12)"
-  overlay-dark: "rgba(0,0,0,0.55)"
-  text-primary: "#FFFFFF"
-  text-secondary: "#A3A3A3"
-  text-inactive: "#8A8A8A"
-  apricot: "#F5B48C"
-  on-apricot: "#1C1410"
+  bg: "#FFFFFF"
+  grouped: "#F2F2F7"
+  label: "#111111"
+  label-2: "#636366"
+  separator: "#E5E5EA"
+  accent: "#E0245E"
+  on-accent: "#FFFFFF"
+  scrim: "rgba(0, 0, 0, 0.55)"
+  hud: "rgba(28, 28, 30, 0.9)"
 typography:
-  heading:
-    fontFamily: "SF Pro Display"
+  title2:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
     fontSize: "22px"
     fontWeight: 700
     lineHeight: "28px"
-  title:
-    fontFamily: "SF Pro Text"
+  headline:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
     fontSize: "17px"
     fontWeight: 600
-  label:
-    fontFamily: "SF Pro Text"
-    fontSize: "15px"
-    fontWeight: 600
-  body:
-    fontFamily: "SF Pro Text"
+  subheadline:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
     fontSize: "15px"
     fontWeight: 400
     lineHeight: "22px"
-  chip:
-    fontFamily: "SF Pro Text"
+  subheadline-strong:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
+    fontSize: "15px"
+    fontWeight: 600
+  footnote-strong:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
     fontSize: "13px"
-    fontWeight: 500
+    fontWeight: 600
   caption:
-    fontFamily: "SF Pro Text"
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
     fontSize: "12px"
-    fontWeight: 400
+    fontWeight: 500
+  caption-strong:
+    fontFamily: '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif'
+    fontSize: "12px"
+    fontWeight: 700
 rounded:
-  album-thumb: "10px"
-  preset-thumb: "12px"
-  pill: "999px"
+  sheet: "22px"
+  thumb: "12px"
+  capsule: "999px"
 spacing:
-  xs: "6px"
+  label-gap: "6px"
   sm: "8px"
-  md: "12px"
-  edge: "20px"
-  lg: "24px"
-  xl: "32px"
+  method-gap: "14px"
+  md: "16px"
+  edge: "24px"
+  lg: "32px"
 components:
-  button-primary:
-    backgroundColor: "{colors.apricot}"
-    textColor: "{colors.on-apricot}"
-    rounded: "{rounded.pill}"
-    height: "50px"
-  button-save:
-    backgroundColor: "{colors.apricot}"
-    textColor: "{colors.on-apricot}"
-    rounded: "{rounded.pill}"
-    height: "36px"
-    padding: "0 16px"
-  chip-status:
-    backgroundColor: "{colors.overlay-light}"
-    textColor: "{colors.text-primary}"
-    typography: "{typography.chip}"
-    rounded: "{rounded.pill}"
-    height: "28px"
-  button-icon:
-    backgroundColor: "{colors.overlay-light}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.pill}"
-    size: "44px"
+  sheet:
+    backgroundColor: "{colors.bg}"
+    rounded: "{rounded.sheet}"
+  method-thumb:
+    rounded: "{rounded.thumb}"
+    size: "56px"
+  method-label:
+    textColor: "{colors.label-2}"
+    typography: "{typography.caption}"
+  method-label-selected:
+    textColor: "{colors.accent}"
+    typography: "{typography.caption-strong}"
   shutter:
-    backgroundColor: "{colors.text-primary}"
-    rounded: "{rounded.pill}"
-    size: "72px"
-  toast:
-    backgroundColor: "{colors.toast-surface}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.pill}"
-    height: "40px"
+    backgroundColor: "{colors.accent}"
+    rounded: "{rounded.capsule}"
+    size: "76px"
+  icon-button-floating:
+    backgroundColor: "{colors.scrim}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.capsule}"
+    size: "44px"
+  icon-button-floating-pressed:
+    backgroundColor: "#FFFFFF"
+    textColor: "{colors.label}"
+  icon-button-round:
+    backgroundColor: "{colors.grouped}"
+    textColor: "{colors.label}"
+    rounded: "{rounded.capsule}"
+    size: "48px"
+  album-thumb:
+    rounded: "{rounded.thumb}"
+    size: "48px"
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    typography: "{typography.headline}"
+    rounded: "{rounded.capsule}"
+    height: "50px"
+    width: "100%"
+  button-secondary:
+    textColor: "{colors.accent}"
+    typography: "{typography.subheadline-strong}"
+    height: "44px"
+    padding: "0 16px"
+  button-save:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    typography: "{typography.subheadline-strong}"
+    rounded: "{rounded.capsule}"
+    height: "34px"
+    padding: "0 16px"
+  button-save-disabled:
+    backgroundColor: "{colors.grouped}"
+    textColor: "{colors.label-2}"
+  badge:
+    backgroundColor: "{colors.hud}"
+    textColor: "#FFFFFF"
+    typography: "{typography.footnote-strong}"
+    rounded: "{rounded.capsule}"
+    height: "30px"
+    padding: "0 14px"
+  hud:
+    backgroundColor: "{colors.hud}"
+    textColor: "#FFFFFF"
+    typography: "{typography.subheadline-strong}"
+    rounded: "{rounded.capsule}"
+    height: "44px"
+    padding: "0 18px 0 14px"
 ---
-
-<!-- SEED: 구현 전에 ui-ux-pro-max로 잡은 첫 디자인이다. SwiftUI 코드가 생기면 /impeccable document 로 실제 토큰과 컴포넌트를 다시 캡처한다. -->
 
 # Design System: simple-camera
 
 ## Overview
 
-**미리보기가 주인공이고, UI는 그 둘레의 검은 액자다.** 이 앱은 피부 보정 결과를 BeautyPlus, SODA와 눈으로 비교하려고 만든다. 그래서 화면에서 색을 가진 것은 사진뿐이어야 하고, UI 색이 피부색 판단을 흐리면 안 된다.
+**Creative North Star: "The Well-Made Standard"**
 
-- 스타일: 미니멀 + OLED 다크. ui-ux-pro-max의 제품 분류 "Photo Editor & Filters" 추천(Minimalism & Swiss Style + Dark Mode OLED, 어두운 편집 배경 + 필터 미리보기 줄)을 따랐다.
-- 다크 모드만 있다. 카메라와 사진 편집은 어두운 배경이 표준이고, 밝은 배경은 사진의 밝기 판단을 왜곡한다.
-- 움직임은 결과를 설명할 때만 쓴다. 강도 스냅, 원본 비교 전환, 저장 토스트 정도다. 줄이기 동작 설정을 따른다.
-- 시안: [simple-camera 첫 디자인 캔버스](https://claude.ai/artifact/BR1AkHXfyNyBA3JnpFp6qn) (비공개, 화면 6개)
+뷰티 카메라의 표준 구성(위 3:4 미리보기, 아래 흰 시트, 가운데 셔터)을 그대로 쓰고, 정렬과 간격과 디테일로 완성도를 낸다. 장식적인 비유나 독특한 세계관은 없다. 화면의 주인공은 사진이고, UI는 흰 시트 한 장과 강조색 하나로 끝난다.
 
-ui-ux-pro-max 결과 중 버린 것과 이유:
+완성도 기준은 SODA, BeautyPlus, B612다. 나란히 놓았을 때 정렬, 간격, 디테일이 밀리지 않아야 하지만 그 앱들의 배치, 아이콘, 색은 가져오지 않는다. 피하는 인상은 둘이다: 아이폰 기본 카메라와 똑같아 보이는 것, 개발자 테스트 도구처럼 보이는 것. 이전 시안(검은 OLED 바탕, 살구색 강조, 강도 슬라이더)은 사용자가 거절했고, 이 문서는 그것을 처음부터 대체한다.
 
-- 보라·남색 팔레트(`#7C3AED` 등): 뷰파인더 둘레의 채도 높은 색이 피부색 판단을 방해한다.
-- Inter, Playfair Display 같은 웹 폰트와 Phosphor 아이콘: 네이티브 앱이라 SF Pro와 SF Symbols를 쓴다.
-- Hero, Testimonials 같은 랜딩 페이지 패턴과 hover·breakpoint 체크리스트: 웹 마케팅 페이지용이라 해당 없다.
+**Key Characteristics:**
+- 사진이 화면 위 520pt(3:4)를 채우고, 보이는 범위가 곧 저장 범위다.
+- 흰 시트와 시스템 회색 위 검정 글자, 강조색은 장미빛 핑크 하나.
+- 보정은 사진 썸네일로 방식을 고르기만 한다. 강도 조절이 없다.
+- SF Pro와 iOS 글자 스타일, SF Symbols 선 아이콘.
+- 평면에 가깝다. 깊이는 흰 면과 회색 띠의 톤 차이로 내고, 그림자는 저장 HUD 하나뿐이다.
 
 ## Colors
 
-무채색 바탕에 강조색 하나만 쓴다.
+흰 바탕과 시스템 회색의 중성 팔레트 위에 장미빛 핑크 하나만 얹는다. 프론트매터의 hex 값이 정본이며, `design/styles.css`의 `:root`와 이름과 값이 같다.
 
 ### Primary
-
-- **살구색 (apricot):** 선택 상태와 주 버튼에만 쓴다. 선택된 탭 아래 점, 선택된 필터 테두리, 슬라이더의 채워진 부분, 얼굴 인식 점, 저장 버튼이다. 피부 톤과 같은 계열이라 미리보기 옆에 있어도 색 판단을 덜 방해한다.
+- **Rose Accent** (`accent` #E0245E): 선택된 보정 방식의 링과 라벨, 셔터, 저장 캡슐, 주 버튼, 보조 텍스트 버튼. 흰 바탕 위 대비 4.58:1.
+- **On Accent** (`on-accent` #FFFFFF): 강조색 면 위의 글자.
 
 ### Neutral
-
-- **OLED 검정:** 모든 화면의 바탕이다.
-- **반투명 흰색 (overlay-light):** 뷰파인더 위 칩과 아이콘 버튼 배경이다.
-- **반투명 검정 (overlay-dark):** 사진 위에 올라가는 배지와 원본 비교 버튼 배경이다.
-- **글자:** 주 글자는 흰색, 보조 글자는 `text-secondary`(검정 위 대비 약 8:1), 선택 안 된 탭은 `text-inactive`(약 6:1)다.
+- **Sheet White** (`bg` #FFFFFF): 시트와 화면 바탕, 선택 링 안쪽의 2pt 틈.
+- **System Gray** (`grouped` #F2F2F7): 사진 영역 바탕(편집 화면 레터박스), 시트 둥근 모서리 아래 띠, 전환 버튼 원, 권한 화면 아이콘 원, 비활성 저장 캡슐.
+- **Ink** (`label` #111111): 제목, 본문, 아이콘.
+- **Secondary Ink** (`label-2` #636366): 선택되지 않은 방식 라벨, 설명 문단, 비활성 저장 글자. 흰 바탕 5.99:1, `grouped` 위 5.37:1.
+- **Hairline** (`separator` #E5E5EA): 앨범 썸네일의 1pt 테두리.
+- **Photo Scrim** (`scrim` rgba(0, 0, 0, 0.55)): 사진 위에 뜨는 원형 버튼 바탕. 뒤 흐림 16pt와 함께 쓴다.
+- **HUD Charcoal** (`hud` rgba(28, 28, 30, 0.9)): 원본 배지와 저장 HUD 바탕.
 
 ### Named Rules
+**The One Rose Rule.** 강조색은 고른 것과 누를 것에만 쓴다. 장식, 배경 면, 사진 위에는 쓰지 않는다.
 
-**The Neutral Frame Rule.** 뷰파인더와 사진 둘레에는 살구색 외의 유채색을 쓰지 않는다. 살구색도 선택 상태를 표시하는 작은 면적에만 쓴다. 확인: 화면을 흑백으로 바꿨을 때 사진 밖에서 사라지는 정보가 없어야 한다.
+**The Untinted Frame Rule.** 사진 위에는 원본 비교 버튼, 원본 배지, 저장 HUD만 뜬다. 색 틴트, 그라디언트, 시트는 사진을 덮지 않는다. 사진이 바뀌는 것은 보정 결과뿐이다.
+
+### 미정: 다크 모드
+아직 정하지 않았다. 토큰을 `systemBackground` 같은 시스템 색에 그대로 연결하면 시트가 검게 바뀌어 거절된 시안처럼 된다. SwiftUI로 옮기기 전에 사용자가 둘 중 하나를 골라야 한다: (1) 카메라 화면을 라이트로 고정한다, (2) 다크 변형을 따로 그린다. 그 전까지 `label`(#111111)과 `label-2`(#636366)를 시스템 `label`·`secondaryLabel`과 같은 색으로 취급하지 않는다.
 
 ## Typography
 
-SF Pro만 쓰고, 모든 글자는 Dynamic Type 스타일로 지정한다. 고정 크기 폰트는 쓰지 않는다.
+**Body Font:** SF Pro (`-apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif`). 한글은 Apple SD Gothic Neo가 받는다. 따로 쓰는 디스플레이 서체는 없다.
 
 ### Hierarchy
-
-| 역할 | 크기·굵기 | SwiftUI 스타일 | 쓰는 곳 |
-|---|---|---|---|
-| heading | 22 / Bold | `.title2` | 권한 안내 화면 제목 |
-| title | 17 / Semibold | `.headline` | 편집 화면 제목, 주 버튼 |
-| label | 15 / Semibold | `.subheadline` + semibold | 슬라이더 이름, 탭, 저장 버튼 |
-| body | 15 / Regular | `.subheadline` | 안내 문장 |
-| chip | 13 / Medium | `.footnote` | 얼굴 상태 칩, 원본 배지 |
-| caption | 12 / Regular | `.caption` | 강도 눈금, 필터 이름, 보조 안내 |
-
-강도 값처럼 바뀌는 숫자는 고정폭 숫자(`monospacedDigit()`)로 써서 값이 바뀔 때 글자가 흔들리지 않게 한다.
+pt 값은 시안의 기준 크기다. SwiftUI에서는 같은 크기의 iOS 글자 스타일에 굵기만 더해 Dynamic Type을 따르게 한다.
+- **Title 2** (`title2`, 700, 22/28): 권한 화면 제목. `.title2` + bold.
+- **Headline** (`headline`, 600, 17): 편집 내비 제목, 주 버튼 글자.
+- **Subheadline** (`subheadline`, 400, 15/22): 권한 화면 설명. 줄 간격 22는 시안 값이다.
+- **Subheadline Strong** (`subheadline-strong`, 600, 15): 저장 캡슐, 저장 HUD, 보조 텍스트 버튼.
+- **Footnote Strong** (`footnote-strong`, 600, 13): 원본 배지.
+- **Caption 1** (`caption` 500 / `caption-strong` 700, 12): 보정 방식 라벨. 선택되면 굵기가 700으로 오르고 색이 강조색으로 바뀐다.
 
 ## Layout
 
-카메라 화면은 위에서 아래로 다섯 층이다. 편집 화면도 같은 순서를 따른다.
+기준 화면은 iPhone 390×844pt다.
+- **카메라:** 미리보기가 0~520pt(390×520, 3:4)를 채우고 상태 막대 뒤까지 그린다. 흰 시트는 520pt에서 시작한다. 시트 안에서 방식 썸네일 줄은 시트 위에서 56pt, 촬영 줄(높이 92pt)은 홈 인디케이터 영역 34pt 위에 앉는다. 촬영 줄은 앨범(48pt), 셔터(76pt), 전환(48pt)을 양 끝 정렬로 놓는다.
+- **편집:** 내비 막대(위 54pt, 높이 44pt) 아래 100pt부터 520pt 높이의 사진 영역, 620pt부터 시트. 앨범 사진은 자르지 않고 contain으로 보여 주며, 남는 곳은 `grouped` 레터박스다.
+- **권한 없음:** 세로 가운데 정렬 빈 상태, 좌우 32pt.
+- **여백 리듬:** 화면 가장자리 24pt(`edge`), 썸네일 간격 14pt(`method-gap`), 썸네일과 라벨 사이 6pt(`label-gap`). 그 밖은 8/16/32pt(`sm`/`md`/`lg`).
+- **터치 영역:** 모두 44pt 이상. 34pt 저장 캡슐은 위아래로 넓힌 44pt 히트 영역을 가진다.
 
-1. **상단 줄:** 가운데에 얼굴 상태 칩, 오른쪽에 원본 비교 버튼. 상단 safe area 바로 아래.
-2. **뷰파인더:** 화면 폭을 꽉 채우는 3:4 사진 영역.
-3. **조절 패널:** 선택한 탭에 따라 피부 보정 슬라이더나 필터 줄이 들어간다. 높이는 두 탭이 같아서 탭을 바꿔도 뷰파인더가 움직이지 않는다.
-4. **탭:** 보정, 필터 2개. 1단계에는 이 둘뿐이다.
-5. **촬영 줄:** 왼쪽 앨범, 가운데 셔터, 오른쪽 전면·후면 전환. 하단 safe area 위.
+**The Frame Is the Save Rule.** 미리보기에 보이는 범위와 저장되는 범위가 같다. 시트, 버튼 줄, 틴트가 3:4 프레임을 가리지 않는다.
 
-좌우 여백은 20pt(`edge`)이고, 간격은 6·8·12·24·32 단위만 쓴다.
+**The Shared Edge Rule.** 썸네일 줄, 촬영 줄, 사진 위 원본 비교 버튼은 같은 24pt 가장자리를 쓴다. 원본 비교 버튼의 오른쪽 끝은 전환 버튼의 오른쪽 끝과 일직선이다.
 
 ## Elevation & Depth
 
-그림자로 층을 만들지 않는다. 사진 위에 올라가는 요소는 반투명 배경으로만 구분한다. 유일한 예외는 슬라이더 손잡이의 작은 그림자다. 사진 밝기와 상관없이 손잡이가 보여야 해서 둔다.
+평면에 가깝다. 시트는 그림자 없이 흰 면과 `grouped` 띠의 톤 차이로 사진과 갈라진다. 사진 위에 뜨는 버튼은 그림자 대신 반투명 `scrim`과 뒤 흐림(16pt)으로 읽힌다.
+
+**Shadow Vocabulary**
+- **HUD 그림자** (`0 6px 18px rgba(0, 0, 0, 0.18)`): 저장 HUD에만 쓰는 유일한 그림자.
+
+선택 링, 앨범 헤어라인, 셔터 링은 CSS에서 `box-shadow`로 그렸지만 그림자가 아니라 테두리다(Shapes 참고).
+
+**The Flat Sheet Rule.** 시트, 썸네일, 버튼에는 그림자를 주지 않는다. 그림자는 사진 위에 잠깐 떴다 사라지는 저장 HUD만 가진다.
 
 ## Shapes
 
-- 버튼, 칩, 토스트는 모두 알약 모양이다.
-- 썸네일만 각진 모서리를 쓴다. 앨범 썸네일 10pt, 필터 썸네일 12pt.
-- 셔터는 흰 링(4pt) 안에 흰 원이 있는 형태다.
+- **시트:** 위 모서리만 22pt(`rounded.sheet`). 둥근 모서리 아래로는 사진이 아니라 `grouped` 띠가 보인다.
+- **사진 썸네일:** 보정 방식(56pt)과 앨범(48pt) 모두 12pt(`rounded.thumb`).
+- **캡슐과 원:** 버튼, 배지, HUD는 모두 높이의 절반 반경이다(`rounded.capsule`, SwiftUI의 `Capsule`·`Circle`).
+- **테두리:** 앨범 썸네일은 1pt `separator` 헤어라인. 선택된 방식 썸네일은 2pt 흰 틈 + 2pt 강조색 링. 셔터는 4pt 강조색 링 안에 58pt 원판.
+- **사진 영역:** 3:4 프레임은 모서리를 둥글리지 않는다.
 
 ## Components
 
-- **피부 보정 슬라이더:** 0–100 연속 값. 약 30, 중 60, 강 90에서 걸리고, 걸릴 때 가벼운 햅틱을 준다. 현재 값을 "중 60"처럼 단계 이름과 숫자로 항상 보여준다. 비교 실험에서 같은 강도를 다시 맞출 수 있어야 해서 숫자를 숨기지 않는다. VoiceOver에는 "중간, 60"처럼 읽힌다.
-- **필터 줄:** 직접 만든 LUT 프리셋을 가로로 스크롤한다(원본, 맑게, 따뜻하게, 차분하게, 필름, 흑백). 썸네일 52pt, 선택된 것은 살구색 테두리와 굵은 이름. 한 번에 하나만 고르는 radio 의미로 접근성 정보를 단다.
-- **얼굴 상태 칩:** "얼굴 인식됨"이면 살구색 점, "얼굴 없음 · 필터만 적용"이면 빈 원. 색만으로 상태를 알리지 않고 항상 글자를 같이 쓴다.
-- **얼굴이 없을 때:** 피부 보정 슬라이더를 흐리게 비활성화하고, 아래에 "얼굴이 보이면 설정한 강도로 다시 켜져요"를 보여준다. 설정값은 유지한다. 색감 LUT는 계속 적용된다.
-- **원본 비교:** 누르고 있는 동안만 원본을 보여주고 손을 떼면 보정본으로 돌아간다. 누르는 동안 사진 왼쪽 위에 "원본" 배지가 뜬다. 카메라와 편집 화면 모두에 있다.
-- **편집 화면:** 촬영 직후와 앨범에서 고른 사진이 같은 화면을 쓴다. 왼쪽 위 뒤로, 오른쪽 위 저장.
-- **저장 토스트:** "사진 보관함에 저장됨"을 사진 위 가운데에 띄우고 몇 초 뒤 사라진다. 포커스를 가져가지 않고 VoiceOver에 알린다.
-- **카메라 권한 없음:** 이유 한 줄, "설정 열기" 주 버튼, 앨범 사진 보정으로 가는 보조 버튼. 앨범 보정은 카메라 권한 없이 쓸 수 있어서 출구로 둔다.
-- **아이콘:** SF Symbols를 쓴다(뒤로 `chevron.left`, 원본 비교 `circle.lefthalf.filled`, 저장 완료 `checkmark` 등). 아이콘만 있는 버튼에는 접근성 이름을 단다.
+### 보정 방식 선택 (Signature)
+사진 썸네일 줄로 보정 방식을 고른다. 강도 조절은 없다.
+- **구성:** 56pt 썸네일(12pt 반경) + 12pt 라벨. 왼쪽 정렬, 간격 14pt, 좌우 24pt. 방식이 늘면 줄이 가로로 스크롤된다.
+- **1단계 목록:** `없음`(보정 끔)과 `classic`(기본값). 각 썸네일은 그 방식을 적용한 같은 사진이다.
+- **선택 상태:** 썸네일에 2pt 흰 틈 + 2pt 강조색 링, 라벨은 강조색 700. 선택되지 않은 라벨은 `label-2` 500.
+- **위치:** 카메라 시트와 편집 시트에 같은 줄이 같은 자리(시트 위 56pt)로 들어간다.
+- **접근성:** 단일 선택 그룹(시안은 radiogroup / radio, `aria-checked`).
+- **미정:** `classic` 썸네일과 미리보기는 CSS 대역(`.look-classic`)이다. 실제 이미지는 Metal 보정 패스가 만든다.
+
+**The Pick, Don't Dial Rule.** 보정은 방식을 고르기만 한다. 슬라이더, 약·중·강 단계, 숫자 값을 두지 않는다.
+
+### 셔터
+76pt 원, 4pt 강조색 링 안에 58pt 강조색 원판. 촬영 줄 가운데에 놓인다.
+- **미정:** 지금은 기본형(링 + 원판)이다. 더 개성 있는 셔터는 나중의 개선 후보다.
+
+### 원본 비교 버튼
+44pt 원, `scrim` 바탕 + 뒤 흐림 16pt, 흰 아이콘(`circle.lefthalf.filled`). 사진 오른쪽 아래(오른쪽 24pt, 아래 16pt), 엄지가 닿는 곳에 둔다. 누르고 있는 동안 원본을 보여 주고, 눌린 동안은 흰 바탕 + `label` 아이콘으로 바뀌며 화면 위쪽에 원본 배지가 뜬다. 카메라와 편집 화면 모두에 있다.
+
+### 촬영 줄의 보조 버튼
+- **앨범:** 48pt 사진 썸네일, 12pt 반경, 1pt `separator` 헤어라인.
+- **전환:** 48pt `grouped` 원, `label` 아이콘(`arrow.triangle.2.circlepath.camera`).
+
+### 버튼
+- **주 버튼:** 전체 폭, 50pt 캡슐, 강조색 바탕 + 흰 Headline 글자(권한 화면 '설정 열기').
+- **보조 텍스트 버튼:** 바탕 없이 강조색 Subheadline Strong, 높이 44pt(권한 화면 '앨범 사진 보정하기').
+- **저장 캡슐:** 편집 내비 오른쪽, 34pt 캡슐(히트 영역 44pt), 강조색 바탕 + 흰 글자 '저장'. 저장 뒤에는 비활성 상태(`grouped` 바탕 + `label-2` 글자 '저장됨')가 된다.
+
+### 내비 막대 (편집)
+위 54pt, 높이 44pt. 왼쪽 뒤로 버튼(`chevron.left`), 가운데 '편집'(Headline), 오른쪽 저장 캡슐. 시스템 내비 막대의 자리와 크기를 따른다.
+
+### 상태 표시
+- **원본 배지:** 30pt 캡슐, `hud` 바탕, 흰 Footnote Strong '원본'. 원본 비교 중에만 뜬다.
+- **저장 HUD:** 44pt 캡슐, `hud` 바탕, 흰 체크(`checkmark`) + Subheadline Strong '사진 보관함에 저장됨', HUD 그림자.
+
+### 빈 상태 (카메라 권한 없음)
+76pt `grouped` 원 안 34pt 아이콘, Title 2 제목, Subheadline 설명, 주 버튼 '설정 열기', 보조 텍스트 버튼 '앨범 사진 보정하기'. 권한이 없어도 앨범 보정으로 가는 길을 남긴다.
+
+### 아이콘
+앱에서는 SF Symbols를 쓴다. HTML의 SVG는 대역이고 주석에 대상 심볼 이름을 적어 두었다(`circle.lefthalf.filled`, `arrow.triangle.2.circlepath.camera`, `chevron.left`, `checkmark`). 권한 화면의 카메라 사선 아이콘은 정확한 심볼 이름을 아직 확인하지 않았다.
+
+### 미정: 모션과 햅틱
+아직 정하지 않았다. 정해야 할 순간은 셔터 누름, 선택 링 바뀜, 누르는 동안 원본으로 크로스페이드, 찍은 사진이 앨범 썸네일로 날아감, HUD 들어오고 나감이다. 햅틱 후보는 셔터에 impact, 방식 변경에 selection이다. 길이와 곡선 값은 정하지 않았다.
 
 ## Do's and Don'ts
 
-- **Do:** 모든 터치 영역은 최소 44×44pt로 한다. 셔터는 72pt다.
-- **Do:** 탭을 바꾸거나 얼굴 상태가 바뀌어도 뷰파인더의 위치와 크기를 유지한다.
-- **Do:** 글자는 Dynamic Type 최대 크기에서도 잘리지 않게 줄바꿈한다.
-- **Don't:** BeautyPlus, SNOW, SODA의 화면 배치, 아이콘, 프리셋 이름, 색을 가져오지 않는다. 목표는 비교이고 복제가 아니다.
-- **Don't:** 2단계 이후 기능(잡티 제거, 얼굴형, 눈 크게, 메이크업)의 자리를 미리 만들지 않는다.
-- **Don't:** 이모지를 아이콘으로 쓰지 않는다.
-- **Don't:** 사진 위에 그라데이션 덮개나 장식용 블러를 깔지 않는다. 사진의 색과 밝기가 바뀌어 보인다.
+### Do:
+- **Do** 미리보기를 화면 맨 위 0~520pt(3:4)에 두고, 흰 시트를 520pt(편집 화면은 620pt)에서 시작한다.
+- **Do** 보정 방식은 56pt 사진 썸네일 줄로 보여 주고, 왼쪽 정렬하며, 방식이 늘면 가로 스크롤로 받는다.
+- **Do** 선택 상태는 2pt 흰 틈 + 2pt `accent`(#E0245E) 링과 `accent` 700 라벨로 표시한다.
+- **Do** 썸네일 줄, 촬영 줄, 원본 비교 버튼을 24pt 가장자리에 맞춘다.
+- **Do** 편집 화면에서 앨범 사진을 자르지 않고 contain으로 보여 준다.
+- **Do** 모든 터치 영역을 44pt 이상으로 둔다.
+
+### Don't:
+- **Don't** 강도 슬라이더나 약·중·강 단계를 넣지 않는다.
+- **Don't** 얼굴 인식 여부를 화면에 표시하지 않는다.
+- **Don't** 1단계 화면에 색감 필터(LUT) 줄을 넣지 않는다. 나중 단계에서 다시 추가할 수 있다.
+- **Don't** 강조색을 장식, 배경 면, 사진 위에 쓰지 않는다. 강조색 글자는 흰 바탕에만 둔다(`grouped` 위에서는 4.11:1로 기준 미달).
+- **Don't** 사진 위에 색 틴트, 그라디언트, 시트를 겹치지 않는다.
+- **Don't** 아이폰 기본 카메라와 똑같아 보이게 만들지 않는다.
+- **Don't** 개발자 테스트 도구처럼 보이게 만들지 않는다. 보정 방식을 맨 텍스트 목록으로 늘어놓지 않는다.
+- **Don't** SODA, BeautyPlus, B612의 화면 배치, 아이콘, 색을 가져오지 않는다. 완성도만 기준으로 삼는다.
