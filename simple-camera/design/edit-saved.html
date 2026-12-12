@@ -17,7 +17,7 @@
   </header>
 
   <div class="photo below-nav">
-    <img src="assets/portrait.jpg" alt="편집 중인 사진: classic 보정 적용 (예시 사진)">
+    <img class="look-classic" src="assets/portrait.jpg" alt="편집 중인 사진: classic 보정 적용 (예시 사진)">
     <button class="icon-btn compare-pin" aria-label="누르고 있는 동안 원본 보기" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>
     </button>
@@ -29,10 +29,9 @@
   </div>
 
   <section class="sheet edit" aria-label="보정 설정">
-    <div class="picker" style="top: 79px" role="radiogroup" aria-labelledby="beauty-label">
-      <span class="picker-label" id="beauty-label">보정</span>
-      <button class="chip" role="radio" aria-checked="false">없음</button>
-      <button class="chip" role="radio" aria-checked="true">classic</button>
+    <div class="methods" style="top: 58px" role="radiogroup" aria-label="보정 방식">
+      <button class="method" role="radio" aria-checked="false"><span class="thumb"><img src="assets/portrait.jpg" alt=""></span>없음</button>
+      <button class="method" role="radio" aria-checked="true"><span class="thumb"><img class="look-classic" src="assets/portrait.jpg" alt=""></span>classic</button>
     </div>
   </section>
 </main>
