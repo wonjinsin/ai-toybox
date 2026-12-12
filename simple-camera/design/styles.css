@@ -1,0 +1,91 @@
+/* simple-camera phase-1 screen mockups (iPhone 390x844 pt). Tokens mirror DESIGN.md. */
+:root {
+  --bg: #FFFFFF;
+  --grouped: #F2F2F7;
+  --label: #111111;
+  --label-2: #636366;
+  --separator: #E5E5EA;
+  --accent: #E0245E;
+  --on-accent: #FFFFFF;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --hud: rgba(28, 28, 30, 0.9);
+  --found: #34C759;
+  --r-sheet: 22px;
+  --r-thumb: 12px;
+  --font: -apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; background: var(--bg); color: var(--label); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: rgba(224, 36, 94, 0.2); }
+
+.screen { position: relative; width: 390px; height: 844px; overflow: hidden; }
+
+/* Photo area: always the exact 3:4 capture frame, never covered by tints. */
+.photo { position: absolute; left: 0; width: 390px; height: 520px; overflow: hidden; background: #2A2A2C; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.photo.at-top { top: 0; }
+.photo.below-nav { top: 100px; }
+
+/* Floating controls over the photo use a system-material scrim for legibility. */
+.overlay-top { position: absolute; top: 54px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; }
+.status { height: 32px; padding: 0 12px 0 10px; border-radius: 16px; background: var(--scrim); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.status .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--found); }
+.status .dot.off { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8); }
+.icon-btn { width: 44px; height: 44px; border-radius: 22px; background: var(--scrim); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+.icon-btn[aria-pressed="true"] { background: #FFFFFF; color: var(--label); }
+.badge { position: absolute; left: 50%; transform: translateX(-50%); height: 30px; padding: 0 14px; border-radius: 15px; background: var(--hud); color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
+.hud { position: absolute; left: 50%; transform: translateX(-50%); height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--hud); color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+
+/* Bottom sheet overlaps the photo by 12pt so its rounded corners read. */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-top: 20px; }
+.sheet.camera { top: 508px; }
+.sheet.edit { top: 608px; }
+
+.row { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; }
+.row-label { flex: none; width: 34px; font-size: 13px; font-weight: 600; color: var(--label-2); }
+.chips { display: flex; gap: 8px; }
+.chip { position: relative; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--grouped); font-size: 15px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
+.chip::after { content: ""; position: absolute; inset: -4px 0; }
+.chip[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.chip:disabled { opacity: 0.4; cursor: default; }
+.hint { padding: 2px 20px 0 62px; font-size: 12px; line-height: 16px; color: var(--label-2); }
+
+.filters { display: flex; gap: 14px; padding: 0 20px; margin-top: 16px; }
+.filters.tight { margin-top: 10px; }
+.filter { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--label-2); }
+.filter .thumb { width: 56px; height: 56px; border-radius: var(--r-thumb); overflow: hidden; }
+.filter .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 38%; }
+.filter[aria-checked="true"] { color: var(--accent); font-weight: 700; }
+.filter[aria-checked="true"] .thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+.capture { position: absolute; left: 0; right: 0; bottom: 34px; height: 92px; padding: 0 40px; display: flex; align-items: center; justify-content: space-between; }
+.album { width: 48px; height: 48px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--separator); }
+.album img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.shutter { width: 76px; height: 76px; border-radius: 38px; box-shadow: inset 0 0 0 4px var(--accent); display: flex; align-items: center; justify-content: center; }
+.shutter span { width: 58px; height: 58px; border-radius: 29px; background: var(--accent); }
+.round { width: 48px; height: 48px; border-radius: 24px; background: var(--grouped); display: flex; align-items: center; justify-content: center; color: var(--label); }
+
+/* Edit screen navigation bar. */
+.nav { position: absolute; top: 54px; left: 8px; right: 12px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.nav-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
+.back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--label); }
+.save { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 600; }
+.compare-pin { position: absolute; right: 12px; bottom: 24px; }
+
+/* Synthetic LUT previews: CSS stand-ins for the real presets. */
+.f-clear { filter: brightness(1.07) contrast(0.94) saturate(0.96); }
+.f-warm { filter: sepia(0.22) saturate(1.15) brightness(1.02); }
+.f-calm { filter: saturate(0.7) contrast(0.96) brightness(1.03); }
+.f-film { filter: contrast(1.08) sepia(0.16) saturate(0.88); }
+.f-mono { filter: grayscale(1) contrast(1.05); }
+
+/* Permission screen. */
+.empty { position: absolute; inset: 0; padding: 0 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty .glyph { width: 76px; height: 76px; border-radius: 38px; background: var(--grouped); display: flex; align-items: center; justify-content: center; margin-bottom: 24px; color: var(--label); }
+.empty h1 { font-size: 22px; line-height: 28px; font-weight: 700; margin-bottom: 8px; }
+.empty p { font-size: 15px; line-height: 22px; color: var(--label-2); margin-bottom: 32px; }
+.primary { width: 100%; height: 50px; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 600; }
+.secondary { margin-top: 8px; height: 44px; padding: 0 16px; color: var(--accent); font-size: 15px; font-weight: 600; }

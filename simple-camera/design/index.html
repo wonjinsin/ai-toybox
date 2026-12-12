@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-camera 1단계 화면 시안</title>
+<style>
+  body { margin: 0; padding: 40px 32px 64px; background: #F2F2F7; color: #111111; font-family: -apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p { margin: 0 0 32px; color: #636366; font-size: 15px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 40px 32px; }
+  figure { margin: 0; }
+  iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 44px; background: #FFFFFF; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
+  figcaption { margin-top: 12px; font-size: 15px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>simple-camera 1단계 화면 시안</h1>
+  <p>iPhone 390×844pt 기준 HTML 시안. 사진은 Unsplash 예시 이미지이고, 필터 색감은 CSS로 흉내 낸 것이에요.</p>
+  <div class="grid">
+    <figure><iframe src="camera.html" title="카메라"></iframe><figcaption>카메라</figcaption></figure>
+    <figure><iframe src="camera-compare.html" title="원본 비교"></iframe><figcaption>원본 비교 (누르는 동안)</figcaption></figure>
+    <figure><iframe src="camera-noface.html" title="얼굴 없음"></iframe><figcaption>얼굴 없음</figcaption></figure>
+    <figure><iframe src="edit.html" title="편집"></iframe><figcaption>편집 (촬영 직후, 앨범 사진)</figcaption></figure>
+    <figure><iframe src="edit-saved.html" title="저장 완료"></iframe><figcaption>저장 완료</figcaption></figure>
+    <figure><iframe src="permission.html" title="카메라 권한 없음"></iframe><figcaption>카메라 권한 없음</figcaption></figure>
+  </div>
+</body>
+</html>
