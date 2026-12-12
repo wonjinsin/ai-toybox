@@ -17,30 +17,19 @@
   </header>
 
   <div class="photo below-nav">
-    <img class="f-clear" src="assets/portrait.jpg" alt="편집 중인 사진: classic 보정과 맑게 필터 적용 (예시 사진)">
+    <img src="assets/portrait.jpg" alt="편집 중인 사진: classic 보정 적용 (예시 사진)">
     <button class="icon-btn compare-pin" aria-label="누르고 있는 동안 원본 보기" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>
     </button>
   </div>
 
-  <section class="sheet edit" aria-label="보정 설정">
-    <div class="row">
-      <span class="row-label" id="beauty-label">보정</span>
-      <div class="chips" role="radiogroup" aria-labelledby="beauty-label">
-        <button class="chip" role="radio" aria-checked="false">없음</button>
-        <button class="chip" role="radio" aria-checked="true">classic</button>
-      </div>
+  <div class="picker" style="top: 733px">
+    <div class="picker-group" role="radiogroup" aria-labelledby="beauty-label">
+      <span class="picker-label" id="beauty-label">보정</span>
+      <button class="chip" role="radio" aria-checked="false">없음</button>
+      <button class="chip" role="radio" aria-checked="true">classic</button>
     </div>
-
-    <div class="filters" role="radiogroup" aria-label="색감 필터">
-      <button class="filter" role="radio" aria-checked="false"><span class="thumb"><img src="assets/portrait.jpg" alt=""></span>원본</button>
-      <button class="filter" role="radio" aria-checked="true"><span class="thumb"><img class="f-clear" src="assets/portrait.jpg" alt=""></span>맑게</button>
-      <button class="filter" role="radio" aria-checked="false"><span class="thumb"><img class="f-warm" src="assets/portrait.jpg" alt=""></span>따뜻하게</button>
-      <button class="filter" role="radio" aria-checked="false"><span class="thumb"><img class="f-calm" src="assets/portrait.jpg" alt=""></span>차분하게</button>
-      <button class="filter" role="radio" aria-checked="false"><span class="thumb"><img class="f-film" src="assets/portrait.jpg" alt=""></span>필름</button>
-      <button class="filter" role="radio" aria-checked="false"><span class="thumb"><img class="f-mono" src="assets/portrait.jpg" alt=""></span>흑백</button>
-    </div>
-  </section>
+  </div>
 </main>
 </body>
 </html>

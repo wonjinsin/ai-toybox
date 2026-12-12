@@ -5,4 +5,3 @@
 | 파일 | 출처 | 라이선스 |
 |---|---|---|
 | portrait.jpg | https://unsplash.com/photos/womens-face-WgE7mefgNmk | Unsplash License |
-| cafe.jpg | https://unsplash.com/photos/a-coffee-cup-sitting-on-top-of-a-table-piMk5F2noow | Unsplash License |
