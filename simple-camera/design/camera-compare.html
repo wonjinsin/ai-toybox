@@ -9,19 +9,17 @@
 <body>
 <main class="screen">
   <div class="photo at-top">
-    <img src="assets/portrait.jpg" alt="원본 미리보기: 보정과 필터를 끈 상태 (예시 사진)">
-  </div>
-
-  <div class="overlay-top">
-    <button class="icon-btn" aria-label="누르고 있는 동안 원본 보기" aria-pressed="true">
+    <img src="assets/portrait.jpg" alt="원본 미리보기: 보정을 끈 상태 (예시 사진)">
+    <button class="icon-btn compare-pin" aria-label="누르고 있는 동안 원본 보기" aria-pressed="true">
+      <!-- SF Symbol: circle.lefthalf.filled -->
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>
     </button>
   </div>
 
-  <span class="badge" style="top: 108px" role="status">원본 · 보정 꺼짐</span>
+  <span class="badge" style="top: 61px" role="status">원본</span>
 
   <section class="sheet camera" aria-label="촬영">
-    <div class="methods" style="top: 62px" role="radiogroup" aria-label="보정 방식">
+    <div class="methods" role="radiogroup" aria-label="보정 방식">
       <button class="method" role="radio" aria-checked="false"><span class="thumb"><img src="assets/portrait.jpg" alt=""></span>없음</button>
       <button class="method" role="radio" aria-checked="true"><span class="thumb"><img class="look-classic" src="assets/portrait.jpg" alt=""></span>classic</button>
     </div>
@@ -30,7 +28,8 @@
       <button class="album" aria-label="앨범에서 사진 고르기"><img src="assets/portrait.jpg" alt=""></button>
       <button class="shutter" aria-label="촬영"><span></span></button>
       <button class="round" aria-label="전면·후면 카메라 전환">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14.5-3M18.5 3v3h-3"/><path d="M20 15a8 8 0 0 1-14.5 3M5.5 21v-3h3"/></svg>
+        <!-- SF Symbol: arrow.triangle.2.circlepath.camera -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.6l1.4-2h7l1.4 2h2.6A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M8.9 12.4a3.2 3.2 0 0 1 5.7-1.7M14.9 9.3v1.6h-1.6"/><path d="M15.1 13.6a3.2 3.2 0 0 1-5.7 1.7M9.1 16.7v-1.6h1.6"/></svg>
       </button>
     </div>
   </section>

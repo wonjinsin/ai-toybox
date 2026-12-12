@@ -53,7 +53,7 @@ SwiftUI 화면, AVFoundation 카메라, Metal과 Core Image 셰이더, MediaPipe
 ## Evidence on Hand
 
 - 상용 앱 비교 조사 결과: `docs/harness-flow/specs/2026-12-12-simple-camera-beauty.md` (로컬 전용, git 제외)
-- 실제 인물 사진, 앱 아이콘, 로고는 없다. 시안에 쓰는 얼굴 이미지는 합성이며 실제 사진으로 바꿔야 한다.
+- 앱 아이콘과 로고는 없다. 시안의 인물 사진은 Unsplash 예시 사진이며 시안 전용이다 (출처: `design/assets/CREDITS.md`).
 
 ## Product Principles
 

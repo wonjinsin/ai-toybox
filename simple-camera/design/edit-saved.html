@@ -10,26 +10,29 @@
 <main class="screen">
   <header class="nav">
     <button class="back" aria-label="카메라로 돌아가기">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      <!-- SF Symbol: chevron.left -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <h1 class="nav-title">편집</h1>
-    <button class="save">저장</button>
+    <button class="save" disabled>저장됨</button>
   </header>
 
   <div class="photo below-nav">
     <img class="look-classic" src="assets/portrait.jpg" alt="편집 중인 사진: classic 보정 적용 (예시 사진)">
     <button class="icon-btn compare-pin" aria-label="누르고 있는 동안 원본 보기" aria-pressed="false">
+      <!-- SF Symbol: circle.lefthalf.filled -->
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>
     </button>
   </div>
 
   <div class="hud" style="top: 116px" role="status">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l5 5 9-10"/></svg>
+    <!-- SF Symbol: checkmark -->
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l5 5 9-10"/></svg>
     사진 보관함에 저장됨
   </div>
 
   <section class="sheet edit" aria-label="보정 설정">
-    <div class="methods" style="top: 58px" role="radiogroup" aria-label="보정 방식">
+    <div class="methods" role="radiogroup" aria-label="보정 방식">
       <button class="method" role="radio" aria-checked="false"><span class="thumb"><img src="assets/portrait.jpg" alt=""></span>없음</button>
       <button class="method" role="radio" aria-checked="true"><span class="thumb"><img class="look-classic" src="assets/portrait.jpg" alt=""></span>classic</button>
     </div>
