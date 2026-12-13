@@ -68,6 +68,9 @@ final class EditModel {
     let corrected: CGImage
     do {
       corrected = try await pipeline.apply(method, to: original)
+    } catch is CancellationError {
+      saveState = .ready
+      return
     } catch {
       let failure = error as? AppError ?? AppError(.renderFailed, causedBy: error)
       Log.correction.error("render for saving failed: \(failure.code.rawValue, privacy: .public)")

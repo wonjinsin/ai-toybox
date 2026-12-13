@@ -264,6 +264,17 @@ extension EditModelTests {
     #expect(await saver.savedPhotos.isEmpty)
   }
 
+  @Test func cancelledSaveEndsQuietly() async {
+    let provider = RecordingSkinMaskProvider(mask: nil, failingWith: CancellationError())
+    let model = makeModel(saver: RecordingPhotoSaver(), provider: provider)
+    await model.waitForRender()
+
+    await model.save()
+
+    #expect(model.failure == nil)
+    #expect(model.saveState == .ready)
+  }
+
   @Test func dismissingTheFailureClearsIt() async {
     let model = makeModel(saver: RecordingPhotoSaver(failingWith: AppError(.saveDenied)))
     await model.save()
