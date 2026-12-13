@@ -16,6 +16,17 @@ struct MediaPipeSkinMaskProviderTests {
     #expect(mask == nil)
   }
 
+  @Test func photoWithoutFaceLeavesTheClassicPipelineUnchanged() async throws {
+    let photo = try fixturePhoto("cafe")
+    let pipeline = CorrectionPipeline(
+      skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
+      classicCorrector: ClassicCorrector(recipe: .standard))
+
+    let result = try await pipeline.apply(.classic, to: photo)
+
+    #expect(result === photo)
+  }
+
   /// Points on portrait.jpg as fractions of width and height from the top-left.
   private enum Portrait {
     static let skin = [(0.56, 0.26), (0.42, 0.48), (0.64, 0.78)]  // Forehead, cheek, neck.
