@@ -87,8 +87,8 @@ nonisolated final class CorrectionPipeline: Sendable {
 |---|---|
 | 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
 | MediaPipe 결과 → `SkinMask` 변환, 분석 크기(긴 변 1024), 가장자리 부드럽게 | `MediaPipeSkinMaskProvider` |
-| classic 값(스무딩 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 밖 | `Classic/`의 Metal 셰이더 |
+| classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
+| 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline` |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
