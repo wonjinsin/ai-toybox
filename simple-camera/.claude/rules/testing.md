@@ -14,6 +14,8 @@ paths:
 | Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
 | MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
+| 실시간 보정(방식, 마스크 재사용 간격, 전환 후 마스크 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider` | 시뮬레이터 |
+| 미리보기 그리기(덮어 채우기, 방향) | `PreviewDrawerTests`, 작은 프레임에 표시 점 | 시뮬레이터 |
 | 카메라 미리보기·촬영, 30fps | 직접 조작, Instruments | 실기기만 |
 
 - 실기기 확인은 plan의 해당 체크 항목에 날짜와 기기 이름을 적는다.
@@ -28,7 +30,9 @@ paths:
 - 대역은 프로토콜마다 작은 actor 하나로 만든다. 결과와 저장 상태를 보고, 호출 횟수는
   동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다). 카메라는 `RecordingCameraSession`
   이다. 권한 거부, 카메라 없음, 찍힌 사진 데이터, 촬영 실패, 실시간 스냅샷을 init 인자로 고르고,
-  세션이 받은 호출 순서를 `calls`로 본다.
+  세션이 받은 호출 순서를 `calls`로 본다. 미리보기에 알린 방식은 `previewMethods`로 본다.
+- 예외: `RecordingLiveSkinMaskProvider`는 actor가 아니라 락(`OSAllocatedUnfairLock`)을 쓴 class다.
+  `send`가 `LiveCorrector`의 `queue.sync` 안에서 동기로 불리고 바로 답해야 해서다.
 - 픽셀 비교 허용 오차는 테스트 안에 이름 있는 상수로 적는다. 8비트 채널 차이 1 이하에서 시작한다.
 - `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`,
   `CameraModel.waitForSession`).

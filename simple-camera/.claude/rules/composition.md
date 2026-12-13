@@ -45,7 +45,10 @@ final class AppRoot {
     cameraModel = CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore,
       cameraPositionStore: CameraPositionStore(defaults: .standard),
-      cameraSession: AVFoundationCameraSession(), methodStore: methodStore, pipeline: pipeline,
+      cameraSession: AVFoundationCameraSession(
+        liveCorrector: LiveCorrector(
+          skinMaskProvider: MediaPipeLiveSkinMaskProvider(bundle: .main), recipe: .standard)),
+      methodStore: methodStore, pipeline: pipeline,
       photoSaver: photoSaver
     ) { photo in
       EditModel(
@@ -57,7 +60,8 @@ final class AppRoot {
 ```
 
 `CorrectionPipeline`, `MethodStore`, `PhotoSaver`는 `AppRoot.init`에서 한 번 만들고, 앨범
-편집(`EditModel`)과 촬영(`CameraModel`)이 같은 인스턴스를 쓴다. 바뀌면 이 예시도 같은 변경에서 고친다.
+편집(`EditModel`)과 촬영(`CameraModel`)이 같은 인스턴스를 쓴다. 실시간 미리보기의 `LiveCorrector`와
+실시간 provider는 세션만 쓰므로 세션에 넘긴다. 바뀌면 이 예시도 같은 변경에서 고친다.
 
 ## 라이트 모드 고정
 

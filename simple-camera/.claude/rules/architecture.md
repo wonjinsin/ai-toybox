@@ -77,7 +77,8 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | persistence, transactions | 해당 없음 | DB 없음, UserDefaults 단일 값. 함께 써야 할 값이 생기면 |
 | when/ 8개 | 해당 없음 | chi, zerolog, http-middleware, database-sql, ent-*, postgresql 안 씀 |
 
-미결: 실시간 프레임 경로의 구조는 Task 7에서 측정한 뒤 concurrency.md에 적는다.
+실시간 프레임 경로는 Task 7에서 임시 구조로 정했다. 실기기에서 잰 뒤 결정으로 바꾼다
+(concurrency.md 실시간 프레임 경로).
 
 ## 검증과 한계
 
@@ -89,4 +90,9 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 - 2026-12-14 Task 5·6: AVFoundation 세션, 촬영, 스냅샷 코드가 생겼다. 시뮬레이터에는 카메라가 없어
   `RecordingCameraSession` 대역 테스트와 화면 배치만 확인했다. 회전 90도, 전면 미러링, 미리보기와
   저장 범위가 같은지는 실기기 확인 전이다(screens.md 카메라 절).
+- 2026-12-14 Task 7: 실시간 보정(`LiveCorrector`, MediaPipe `.liveStream`, `ClassicFrameRenderer`)과
+  Metal 미리보기를 만들었다. 실시간 마스크는 실제 모델로, 프레임 렌더와 그리기 방향은 고정 이미지로
+  시뮬레이터에서 확인했다. 비교 버튼과 배지 위치는 대역 세션으로 카메라 화면을 그려 목업과 같음을
+  쟀다(앱을 그냥 켜면 카메라가 없어 나오지 않는다). 30fps와 실제 카메라 프레임의 보정·원본 전환은
+  실기기 확인 전이다.
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

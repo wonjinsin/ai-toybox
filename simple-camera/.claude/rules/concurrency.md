@@ -61,14 +61,33 @@ paths:
   (`inFlightCapture`, 세션 큐에서만 만진다). 처리 콜백은 결과를 담아 두기만 하고, continuation은
   요청의 마지막 콜백(`didFinishCaptureFor`)에서 한 번 재개한다. 사진이 오지 않고 끝나도 세션 순서가
   멈추지 않는다(`PhotoCaptureDelegateTests`).
-- 방식 썸네일용 스냅샷은 `SnapshotMaker`가 자기 직렬 큐에서 만든다(1초 간격, 긴 변 640). 큐에서만
+- 방식 썸네일용 스냅샷은 `SnapshotMaker`가 프레임 큐에서 만든다(1초 간격, 긴 변 640). 그 큐에서만
   만지는 상태라 `@unchecked Sendable`이다. `AsyncStream`은 `.bufferingNewest(1)`이라 모델이 렌더하는
   동안 들어온 스냅샷은 최신 하나만 남는다.
 - 프레임은 전용 큐에서 받아 처리하고, 처리 중이면 새 프레임은 버린다(지연보다 최신 프레임).
 - 미리보기에서는 직전 마스크를 다시 써도 된다. 재사용 간격은 상수 하나로 둔다(plan Task 7).
 - 프레임마다 로그를 쓰지 않는다. 시간 측정은 `OSSignposter` 구간으로 한다(errors-logging.md).
 
-## 미결 (Task 7에서 정한다)
+## 실시간 프레임 경로 (임시 구조, 실기기 측정 전)
 
-- 실시간 프레임을 `CVPixelBuffer`, Metal 텍스처 중 무엇으로 넘길지, 프레임 처리의 주인을
-  actor로 둘지 직렬 큐로 둘지. 실기기에서 30fps를 재고 이 절을 결정으로 바꾼다.
+Task 7에서 시뮬레이터 테스트로만 확인한 구조다. 실기기에서 30fps를 재고 이 절을 결정으로 바꾼다.
+못 맞추면 먼저 `LiveMaskReuse.interval`을 늘린다(plan Task 7).
+
+- 비디오 출력은 하나다. `VideoFrameRouter`가 유일한 델리게이트이고, 직렬 프레임 큐 하나에서
+  `SnapshotMaker.take`와 `LiveCorrector.correct`를 차례로 부른다. 출력을 둘 두면 `hardwareCost`를
+  따로 봐야 해서 나누지 않았다.
+- 프레임은 BGRA `CVPixelBuffer`로 받는다(`videoSettings`). Metal에는 `CVMetalTextureCache`로 복사 없이
+  텍스처를 만들어 넘기고, 결과도 풀에서 꺼낸 `CVPixelBuffer`로 돌려준다(`ClassicFrameRenderer`).
+- 프레임 처리의 주인은 actor가 아니라 직렬 큐다. 델리게이트 콜백은 동기라서 결과를 await할 수 없다.
+  `LiveCorrector`는 방식과 `LiveMaskReuse`를 자기 큐에서만 만지고(`@unchecked Sendable`),
+  `correct`는 `queue.sync`로 그 프레임에 보일 그림을 돌려준다.
+- GPU는 `waitUntilCompleted`로 기다린다. 그동안 들어온 프레임은 `alwaysDiscardsLateVideoFrames`로
+  카메라가 버린다(지연보다 최신 프레임).
+- 마스크는 `LiveMaskReuse.interval`(100ms)마다 `MediaPipeLiveSkinMaskProvider`(`.liveStream`)에 묻는다.
+  답은 MediaPipe의 결과 큐에서 오고, `LiveCorrector` 큐로 넘긴 뒤 반영한다. 답이 오기 전에는 직전
+  마스크를 쓰고, 카메라 전환·재시작(`forgetMask()`) 전에 물은 답은 버린다.
+- 화면으로는 `PreviewFrames`가 원본과 보여 줄 그림 한 쌍을 넘긴다. 락 하나(`OSAllocatedUnfairLock`)에
+  최신 쌍만 두므로 화면이 느리면 프레임을 건너뛴다. MainActor `PreviewDrawer`(`MTKViewDelegate`)가
+  화면 주기마다 최신 쌍을 그리고, 이미 그린 그림은 다시 그리지 않는다.
+- 아직 모르는 것: 실기기 fps, MediaPipe 실시간 지연, 프레임 버퍼를 잡아 두는 수, 썸네일 렌더와
+  겹칠 때 부하.

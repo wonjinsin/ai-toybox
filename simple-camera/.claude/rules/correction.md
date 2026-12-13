@@ -86,7 +86,9 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 판단 | 주인 |
 |---|---|
 | 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
-| MediaPipe 결과 → `SkinMask` 변환, 분석 크기(긴 변 1024), 가장자리 부드럽게 | `MediaPipeSkinMaskProvider` |
+| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `SkinMask/SkinMaskBuilder.swift` |
+| 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
+| 실시간 마스크를 다시 묻는 간격(100ms) | `LiveMaskReuse.interval` |
 | classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
 | 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline` |
@@ -98,8 +100,15 @@ nonisolated final class CorrectionPipeline: Sendable {
 - classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
 
 ## MediaPipe와 Metal 구현
-- 정지 사진은 running mode `.image`, 실시간은 `.liveStream`(Task 7). 모델은 번들에서 읽는다.
+- 정지 사진은 running mode `.image`, 실시간은 `.liveStream`이다. 모델은 번들에서 읽는다.
 - MediaPipe 호출은 쓰기 전에 공식 문서(Context7 `/websites/developers_google_edge_mediapipe`)로
   확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 provider 밖으로 내보내지 않는다.
 - `ClassicCorrector`는 nonisolated final class, 렌더는 `@concurrent`, Metal 상태는 init에서 한 번.
+- 실시간 미리보기는 `LiveCorrector`가 맡는다(Camera가 아니라 Correction에 둔다). 마스크는
+  `LiveSkinMaskProvider`(`send(_:timestampInMilliseconds:answer:)`, 답의 `nil` = 얼굴 없음) 뒤에 있고,
+  `MediaPipeLiveSkinMaskProvider`는 얼굴과 분할 두 작업의 답을 timestamp로 짝지어 한 마스크로 만든다.
+  한쪽이 실패한 프레임은 버린다.
+- `ClassicFrameRenderer`는 사진 경로와 같은 셰이더 단계를 카메라 프레임에 돌린다. 프레임을
+  넣고 빼는 `packFrame`·`unpackFrame`만 더했고, 같은 사진이면 결과가 채널 차이 1 안이다
+  (`liveFrameMatchesThePhotoPath`).
 - GPUPixel 코드를 가져오면 그 파일 머리 주석과 `NOTICE`에 Apache-2.0 출처를 적는다.

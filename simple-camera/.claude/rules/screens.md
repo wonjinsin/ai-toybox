@@ -145,8 +145,14 @@ final class EditModel {
 ## 카메라
 
 - 미리보기는 3:4이고 보이는 범위가 저장 범위다. 흰 시트는 사진을 가리지 않는다.
-  지금 미리보기는 `AVCaptureVideoPreviewLayer`(`.resizeAspectFill`, 세션 preset `.photo`)이고,
-  보정을 얹는 Metal 미리보기는 Task 7에서 바꾼다.
+  미리보기는 `LivePreview`(MTKView)이고, `PreviewDrawer`가 프레임을 저장 사진처럼 덮어 채우고
+  가운데를 남긴다(세션 preset `.photo`). Core Image로 Metal 텍스처에 그리면 위아래가 뒤집혀서
+  그릴 때 세로로 뒤집는다(`PreviewDrawerTests`).
+- 미리보기는 고른 방식으로 보정한다(concurrency.md 실시간 프레임 경로). `CameraModel`이 시작할 때,
+  방식을 고를 때, 편집 화면을 닫을 때 `correctPreview(with:)`로 세션에 알린다. 얼굴이 없거나
+  마스크가 아직 없으면 원본 프레임이 보인다. 촬영은 이 미리보기와 상관없이 원본 크기로 다시 보정한다.
+- 원본 비교 버튼은 `running`일 때만 미리보기 오른쪽 아래에 있다. 누르는 동안 `isComparing`이라
+  보정 전 프레임과 '원본' 배지가 보이고, 손을 떼면 돌아온다.
 - 세션 구성·시작·정지는 메인 스레드 밖에서 한다(concurrency.md). `CameraModel`은 `CameraSession`
   프로토콜만 알고, 실제 구현은 `AVFoundationCameraSession`, 테스트 대역은 `RecordingCameraSession`이다.
 - `CameraModel.cameraStatus`가 화면을 정한다: `denied`면 권한 없음 화면, `running`이면 미리보기,
