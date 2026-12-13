@@ -22,15 +22,15 @@ struct MediaPipeSkinMaskProviderTests {
     static let notSkin = [
       (0.42, 0.36), (0.675, 0.345),  // Eyes.
       (0.57, 0.565),  // Lips.
-      (0.03, 0.02),  // Leaves in the background.
     ]
+    static let background = [(0.03, 0.02), (0.1, 0.3)]  // Leaves.
   }
 
   /// Weight treated as clearly skin, and as clearly left alone.
   private let skinWeight: UInt8 = 128
   private let untouchedWeight: UInt8 = 13
 
-  @Test func portraitMaskCoversSkinButNotEyesLipsOrBackground() async throws {
+  @Test func portraitMaskCoversSkinButNotEyesOrLips() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
 
     let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
@@ -40,6 +40,17 @@ struct MediaPipeSkinMaskProviderTests {
     }
     for (x, y) in Portrait.notSkin {
       #expect(try maskValue(mask.image, x: x, y: y) <= untouchedWeight, "not skin at \(x), \(y)")
+    }
+  }
+
+  /// Exactly zero, not merely small: the corrector skips weight-0 pixels and keeps them exact.
+  @Test func portraitBackgroundIsLeftCompletelyAlone() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    for (x, y) in Portrait.background {
+      #expect(try maskValue(mask.image, x: x, y: y) == 0, "background at \(x), \(y)")
     }
   }
 

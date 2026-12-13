@@ -14,6 +14,9 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
   nonisolated private static let featureMargin = 0.004
   /// Blur radius that softens the mask edge, as a fraction of the longest side.
   nonisolated private static let featherRadius = 0.006
+  /// Skin confidence at or below this counts as none. The segmenter leaves a few percent
+  /// everywhere, and a weight above zero would let the corrector touch the background.
+  nonisolated private static let confidenceFloor: Float = 0.1
 
   private let bundle: Bundle
   /// Loaded on first use so the app still opens when model files are missing.
@@ -67,8 +70,9 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
     return context.makeImage()
   }
 
-  /// Body and face skin confidence added together, one byte per pixel, top row first.
-  /// `nil` when the segmenter output does not match the model contract.
+  /// Body and face skin confidence added together and lifted off `confidenceFloor`,
+  /// one byte per pixel, top row first. `nil` when the segmenter output does not match
+  /// the model contract.
   private func skinWeights(from result: ImageSegmenterResult, width: Int, height: Int)
     -> [UInt8]?
   {
@@ -79,8 +83,9 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
     guard skinMasks.allSatisfy({ $0.width == width && $0.height == height }) else { return nil }
     let confidences = skinMasks.map(\.float32Elements)
     return (0..<(width * height)).map { index in
-      let confidence = confidences.reduce(Float(0)) { $0 + $1[index] }
-      return UInt8(min(1, confidence) * 255 + 0.5)
+      let confidence = min(1, confidences.reduce(Float(0)) { $0 + $1[index] })
+      let weight = max(0, confidence - Self.confidenceFloor) / (1 - Self.confidenceFloor)
+      return UInt8(weight * 255 + 0.5)
     }
   }
 
