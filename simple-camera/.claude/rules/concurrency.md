@@ -84,8 +84,8 @@ Task 7에서 시뮬레이터 테스트로만 확인한 구조다. 실기기에�
 - 프레임 처리의 주인은 actor가 아니라 직렬 큐다. 델리게이트 콜백은 동기라서 결과를 await할 수 없다.
   `LiveCorrector`는 방식과 `LiveMaskReuse`를 자기 큐에서만 만지고(`@unchecked Sendable`),
   `correct`는 `queue.sync`로 그 프레임에 보일 그림을 돌려준다. `MediaPipeLiveSkinMaskProvider`도 같은
-  이유로 큐에서만 만지는 class다. 마스크는 별도 큐에서 만들어, 프레임을 보내는 쪽이 그 계산을
-  기다리지 않는다.
+  이유로 큐에서만 만지는 class다. 마스크는 별도 큐에서 한 번에 하나만 만든다. 프레임을 보내는 쪽은
+  그 계산을 기다리지 않고, 만드는 동안 두 답이 다 온 프레임은 답 없이 버린다(밀린 마스크가 쌓이지 않게).
 - GPU는 `waitUntilCompleted`로 기다린다. 그동안 들어온 프레임은 `alwaysDiscardsLateVideoFrames`로
   카메라가 버린다(지연보다 최신 프레임).
 - 마스크는 `LiveMaskReuse.interval`(100ms)마다 `MediaPipeLiveSkinMaskProvider`(`.liveStream`)에 묻는다.
