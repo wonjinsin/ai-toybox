@@ -1,0 +1,100 @@
+---
+paths:
+  - "ios/SimpleCamera/Correction/**"
+  - "ios/SimpleCameraTests/Correction/**"
+---
+# Correction: 보정 방식, 마스크, classic
+
+## 보정 방식 목록
+- 규칙: 방식은 `CorrectionMethod` 하나에 둔다. 선언 순서가 화면 순서, 기본값은 classic,
+  화면 이름(`title`)도 여기다. 새 방식은 case 하나와 컴파일러가 요구하는 switch만 고친다.
+- 기억: 모르는 저장값(지운 방식, 빈 값)은 기본값으로 돌아간다. 저장 형식은 rawValue.
+  끄기는 `off`다. `none`은 Optional의 `.none`과 헷갈린다.
+- 확인: 모르는 ID 테스트, 목록 순서 테스트.
+
+```swift
+// Correction/CorrectionMethod.swift
+nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
+  case off
+  case classic
+
+  static let defaultMethod: CorrectionMethod = .classic
+
+  /// Restores a remembered ID. An ID this build does not know falls back to the default.
+  init(storedID: String?) {
+    self = storedID.flatMap(CorrectionMethod.init(rawValue:)) ?? .defaultMethod
+  }
+
+  var title: String {
+    switch self {
+    case .off: "없음"
+    case .classic: "classic"
+    }
+  }
+}
+```
+
+## 파이프라인 (앨범 편집과 촬영이 같이 쓴다)
+
+- 규칙: `apply(_:to:)`가 순서를 정한다. off면 그대로, classic이면 마스크를 구하고, 얼굴이
+  없으면 그대로, 있으면 classic을 실행한다. 단계 사이에서 취소를 확인한다.
+- 실패 경로: 얼굴 없음은 오류가 아니고 입력을 그대로 돌려준다. 모델 파일이 없으면
+  provider가 `AppError(.modelMissing)`을 던진다.
+- 확인: `photoWithoutFaceComesBackUnchanged`, `offNeverRunsFaceDetection`(testing.md).
+
+```swift
+// Correction/SkinMask/SkinMask.swift
+/// Per-pixel skin weight (0 = untouched, 1 = full correction), same size as its photo.
+nonisolated struct SkinMask: Sendable {
+  let image: CGImage
+}
+
+/// Finds skin in one still photo. Returns nil when the photo has no face.
+nonisolated protocol SkinMaskProvider: Sendable {
+  func skinMask(for photo: CGImage) async throws -> SkinMask?
+}
+
+// Correction/CorrectionPipeline.swift
+nonisolated final class CorrectionPipeline: Sendable {
+  private let skinMaskProvider: any SkinMaskProvider
+  private let classicCorrector: ClassicCorrector
+
+  init(skinMaskProvider: any SkinMaskProvider, classicCorrector: ClassicCorrector) {
+    self.skinMaskProvider = skinMaskProvider
+    self.classicCorrector = classicCorrector
+  }
+
+  @concurrent
+  func apply(_ method: CorrectionMethod, to photo: CGImage) async throws -> CGImage {
+    switch method {
+    case .off:
+      return photo
+    case .classic:
+      guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
+        return photo  // No face: phase 1 never corrects.
+      }
+      try Task.checkCancellation()
+      return try await classicCorrector.render(photo, mask: mask)
+    }
+  }
+}
+```
+
+## 누가 무엇을 정하나
+| 판단 | 주인 |
+|---|---|
+| 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
+| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `MediaPipeSkinMaskProvider` |
+| classic 값(스무딩 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
+| 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 밖 | `Classic/`의 Metal 셰이더 |
+| 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline` |
+
+- 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다.
+- classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
+
+## MediaPipe와 Metal 구현
+- 정지 사진은 running mode `.image`, 실시간은 `.liveStream`(Task 7). 모델은 번들에서 읽는다.
+- MediaPipe 호출은 쓰기 전에 공식 문서(Context7 `/websites/developers_google_edge_mediapipe`)로
+  확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 provider 밖으로 내보내지 않는다.
+- `ClassicCorrector`는 nonisolated final class, 렌더는 `@concurrent`, Metal 상태는 init에서 한 번.
+- GPUPixel 코드를 가져오면 그 파일 머리 주석과 `NOTICE`에 Apache-2.0 출처를 적는다.

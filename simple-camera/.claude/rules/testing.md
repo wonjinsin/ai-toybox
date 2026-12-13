@@ -1,0 +1,74 @@
+---
+paths:
+  - "ios/SimpleCameraTests/**"
+  - "ios/project.yml"
+---
+# Testing
+
+## 어디서 무엇을 확인하나
+
+| 대상 | 방법 | 어디서 |
+|---|---|---|
+| `CorrectionMethod`, `ClassicRecipe` 같은 값 | 순수 테스트 | 시뮬레이터 |
+| `CorrectionPipeline` 분기 | `SkinMaskProvider` 대역 | 시뮬레이터 |
+| Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
+| MediaPipe 마스크(얼굴 없음 → nil 등) | 실제 모델 통합 테스트 1개 | 시뮬레이터, 안 되면 실기기 |
+| 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
+| 카메라 미리보기·촬영, 30fps | 직접 조작, Instruments | 실기기만 |
+
+- 실기기 확인은 plan의 해당 체크 항목에 날짜와 기기 이름을 적는다.
+- 증거는 주장과 맞춘다. 시뮬레이터 통과는 카메라, 30fps, 실제 사진 보관함 저장을 증명하지 않는다.
+
+## 규칙
+
+- Swift Testing을 쓴다(`import Testing`, `@Test`, `#expect`, `#require`). 경우가 여럿이면
+  `@Test(arguments:)`로 나눈다.
+- 테스트 폴더는 앱 폴더 구조를 그대로 따른다. 고정 입력은 `SimpleCameraTests/Fixtures/`에 두고
+  사진 출처는 `Fixtures/CREDITS.md`에 적는다. 실제 지인 얼굴 사진은 넣지 않는다.
+- 대역은 프로토콜마다 작은 actor 하나로 만든다. 결과와 저장 상태를 보고, 호출 횟수는
+  동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다).
+- 픽셀 비교 허용 오차는 테스트 안에 이름 있는 상수로 적는다. 8비트 채널 차이 1 이하에서 시작한다.
+- `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`).
+- 테스트만을 위해 앱 코드를 public으로 바꾸지 않는다. `@testable import SimpleCamera`를 쓴다.
+
+```swift
+nonisolated actor RecordingSkinMaskProvider: SkinMaskProvider {
+  private let mask: SkinMask?
+  private(set) var requests = 0
+
+  init(mask: SkinMask?) {
+    self.mask = mask
+  }
+
+  func skinMask(for photo: CGImage) async throws -> SkinMask? {
+    requests += 1
+    return mask
+  }
+}
+
+struct CorrectionPipelineTests {
+  @Test func photoWithoutFaceComesBackUnchanged() async throws {
+    let photo = try solidImage(gray: 0.5)  // Fixture helper drawing a 4x4 gray CGImage.
+    let provider = RecordingSkinMaskProvider(mask: nil)
+    let pipeline = CorrectionPipeline(
+      skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))
+
+    let result = try await pipeline.apply(.classic, to: photo)
+
+    #expect(result === photo)
+    #expect(await provider.requests == 1)
+  }
+}
+```
+
+## 명령 (`simple-camera/ios/`에서, Task 1이 돌게 만든다)
+
+```sh
+./scripts/fetch-models.sh
+xcodegen generate
+xcodebuild test -scheme SimpleCamera \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
+```
+
+- 테스트 결과는 실제로 돌린 명령의 출력으로만 보고한다. 빌드 성공은 테스트 통과가 아니다.
