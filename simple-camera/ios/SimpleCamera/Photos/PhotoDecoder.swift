@@ -4,12 +4,14 @@ import ImageIO
 
 /// Turns picked photo bytes into an upright image, so edits and saves see what Photos shows.
 nonisolated enum PhotoDecoder {
-  /// Decodes off the main actor and makes the method-thumbnail copy in the same pass.
+  /// Decodes off the main actor and makes the screen and thumbnail copies in the same pass.
   @concurrent
   static func pickedPhoto(from data: Data) async throws -> PickedPhoto {
     let image = try uprightImage(from: data)
-    let thumbnail = Thumbnail.make(from: image, maxPixelSize: PickedPhoto.thumbnailPixelSize)
-    return PickedPhoto(image: image, thumbnail: thumbnail)
+    let screenCopy = Thumbnail.make(from: image, maxPixelSize: PickedPhoto.screenCopyPixelSize)
+    let thumbnail = Thumbnail.make(
+      from: screenCopy, maxPixelSize: PickedPhoto.thumbnailPixelSize)
+    return PickedPhoto(image: image, screenCopy: screenCopy, thumbnail: thumbnail)
   }
 
   static func uprightImage(from data: Data) throws -> CGImage {

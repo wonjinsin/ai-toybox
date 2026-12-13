@@ -6,6 +6,7 @@ import Testing
 
 struct EditModelTests {
   private struct DiskFull: Error {}
+  private struct LandmarkerCrashed: Error {}
 
   private let methodStore: MethodStore
   private let lastSavedPhotoStore = LastSavedPhotoStore(
@@ -17,7 +18,7 @@ struct EditModelTests {
     let defaults = try #require(UserDefaults(suiteName: "EditModelTests.\(UUID().uuidString)"))
     methodStore = MethodStore(defaults: defaults)
     let image = try solidImage(width: 40, height: 30)
-    photo = PickedPhoto(image: image, thumbnail: image)
+    photo = PickedPhoto(image: image, screenCopy: image, thumbnail: image)
   }
 
   private func makeModel(
@@ -31,29 +32,31 @@ struct EditModelTests {
       methodStore: methodStore, photoSaver: saver, lastSavedPhotoStore: lastSavedPhotoStore)
   }
 
-  /// Larger than the 2048-pixel screen copy, so preview and save sizes differ.
+  /// A photo whose screen copy is a different size, so preview and save sizes differ.
   private func largePhoto() throws -> PickedPhoto {
-    let image = try solidImage(width: 2400, height: 1800)
-    return PickedPhoto(image: image, thumbnail: image)
+    PickedPhoto(
+      image: try solidImage(width: 2400, height: 1800),
+      screenCopy: try solidImage(width: 1200, height: 900),
+      thumbnail: try solidImage(width: 168, height: 126))
   }
 
-  @Test func opensWithTheRememberedMethodAndTheWholePhoto() {
+  @Test func opensWithTheRememberedMethodAndTheUncorrectedPhoto() {
     methodStore.save(.off)
 
     let model = makeModel(saver: RecordingPhotoSaver())
 
     #expect(model.selectedMethod == .off)
-    #expect(model.shownPhoto === photo.image)
+    #expect(model.shownPhoto === photo.screenCopy)
     #expect(model.saveState == .ready)
   }
 
-  @Test func rememberedMethodIsRenderedFromAScreenSizedCopy() async throws {
+  @Test func methodsAreRenderedOnThePhotosScreenCopy() async throws {
     let provider = RecordingSkinMaskProvider(mask: nil)
     let model = makeModel(saver: RecordingPhotoSaver(), photo: try largePhoto(), provider: provider)
 
     await model.waitForRender()
 
-    #expect(await provider.requestedSizes == [CGSize(width: 2048, height: 1536)])
+    #expect(await provider.requestedSizes == [CGSize(width: 1200, height: 900)])
   }
 
   @Test func failedRenderShowsItsErrorAndKeepsTheOriginal() async {
@@ -135,7 +138,8 @@ struct EditModelTests {
     let plain = try solidImage(width: 4, height: 3)
     let provider = RecordingSkinMaskProvider(mask: nil, failingWith: AppError(.modelMissing))
     let model = makeModel(
-      saver: RecordingPhotoSaver(), photo: PickedPhoto(image: photo.image, thumbnail: plain),
+      saver: RecordingPhotoSaver(),
+      photo: PickedPhoto(image: photo.image, screenCopy: photo.image, thumbnail: plain),
       provider: provider)
 
     await model.waitForRender()
@@ -177,6 +181,24 @@ struct EditModelTests {
     let saved = try #require(await saver.savedPhotos.first)
     #expect(saved.width == 2400 && saved.height == 1800)
     #expect(await provider.requestedSizes.last == CGSize(width: 2400, height: 1800))
+  }
+
+  @Test func savedPhotoIsSmoothedWhereTheMaskIsSkin() async throws {
+    let (width, height) = (64, 48)
+    let image = try noisyImage(width: width, height: height)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      saver: saver, photo: PickedPhoto(image: image, screenCopy: image, thumbnail: image),
+      provider: RecordingSkinMaskProvider(mask: mask))
+
+    await model.save()
+
+    let saved = try #require(await saver.savedPhotos.first)
+    let skin = (width / 2 + 2)..<(width - 2)
+    let before = redVariance(try rgbaPixels(of: image), width: width, columns: skin)
+    let after = redVariance(try rgbaPixels(of: saved), width: width, columns: skin)
+    #expect(after < before / 2)
   }
 
   @Test func changingTheMethodAfterSavingEnablesSaveAgain() async {
@@ -229,6 +251,19 @@ struct EditModelTests {
 }
 
 extension EditModelTests {
+  @Test func correctionFailureWhileSavingIsARenderFailure() async {
+    let provider = RecordingSkinMaskProvider(mask: nil, failingWith: LandmarkerCrashed())
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(saver: saver, provider: provider)
+    await model.waitForRender()
+    model.dismissFailure()
+
+    await model.save()
+
+    #expect(model.failure == AppError(.renderFailed, causedBy: LandmarkerCrashed()))
+    #expect(await saver.savedPhotos.isEmpty)
+  }
+
   @Test func dismissingTheFailureClearsIt() async {
     let model = makeModel(saver: RecordingPhotoSaver(failingWith: AppError(.saveDenied)))
     await model.save()

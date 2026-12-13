@@ -3,7 +3,7 @@ import Observation
 
 /// State of the edit screen for one photo picked from the library.
 @Observable
-final class EditModel: Identifiable {
+final class EditModel {
   enum SaveState: Equatable { case ready, saving, saved }
 
   private(set) var shownPhoto: CGImage
@@ -14,9 +14,6 @@ final class EditModel: Identifiable {
 
   /// What the photo area draws: the uncorrected copy while the user holds compare.
   var displayedPhoto: CGImage { isComparing ? preview : shownPhoto }
-
-  /// Longest side of the copy the screen shows. Saving corrects the full-size original.
-  static let previewPixelSize = 2048
 
   private let original: CGImage
   private let preview: CGImage
@@ -36,7 +33,7 @@ final class EditModel: Identifiable {
     photoSaver: any PhotoSaver, lastSavedPhotoStore: LastSavedPhotoStore
   ) {
     original = photo.image
-    preview = Thumbnail.make(from: photo.image, maxPixelSize: Self.previewPixelSize)
+    preview = photo.screenCopy
     shownPhoto = preview
     plainThumbnail = photo.thumbnail
     selectedMethod = methodStore.load()
@@ -70,12 +67,18 @@ final class EditModel: Identifiable {
     let corrected: CGImage
     do {
       corrected = try await pipeline.apply(method, to: original)
+    } catch {
+      let failure = error as? AppError ?? AppError(.renderFailed, causedBy: error)
+      Log.correction.error("render for saving failed: \(failure.code.rawValue, privacy: .public)")
+      stopSaving(with: failure)
+      return
+    }
+    do {
       try await photoSaver.save(corrected)
     } catch {
       let failure = error as? AppError ?? AppError(.saveFailed, causedBy: error)
-      self.failure = failure
-      saveState = .ready
       Log.photos.error("save failed: \(failure.code.rawValue, privacy: .public)")
+      stopSaving(with: failure)
       return
     }
     failure = nil
@@ -109,6 +112,11 @@ final class EditModel: Identifiable {
   /// Lets tests await the latest render without sleeping.
   func waitForRender() async {
     await renderTask?.value
+  }
+
+  private func stopSaving(with failure: AppError) {
+    self.failure = failure
+    saveState = .ready
   }
 
   /// Renders every method on the screen copy, so thumbnails show real results.

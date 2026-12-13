@@ -31,4 +31,14 @@ struct PickedPhotoTests {
     #expect(photo.thumbnail.width == PickedPhoto.thumbnailPixelSize)
     #expect(photo.thumbnail.height == PickedPhoto.thumbnailPixelSize * 3 / 4)
   }
+
+  @Test func screenCopyIsTheChosenPhotoShrunk() async throws {
+    let data = try jpegData(of: solidImage(width: 2400, height: 1800), orientation: .up)
+
+    let photo = try await PhotoDecoder.pickedPhoto(from: data)
+
+    #expect(photo.image.width == 2400)
+    #expect(photo.screenCopy.width == PickedPhoto.screenCopyPixelSize)
+    #expect(photo.screenCopy.height == PickedPhoto.screenCopyPixelSize * 3 / 4)
+  }
 }
