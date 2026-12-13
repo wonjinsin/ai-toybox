@@ -39,17 +39,20 @@ final class AppRoot {
     let methodStore = MethodStore(defaults: .standard)
     let photoSaver = PhotoLibrarySaver()
     let lastSavedPhotoStore = LastSavedPhotoStore(directory: .applicationSupportDirectory)
+    let pipeline = CorrectionPipeline(
+      skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
+      classicCorrector: ClassicCorrector(recipe: .standard))
     cameraModel = CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { photo in
       EditModel(
-        photo: photo, methodStore: methodStore, photoSaver: photoSaver,
+        photo: photo, pipeline: pipeline, methodStore: methodStore, photoSaver: photoSaver,
         lastSavedPhotoStore: lastSavedPhotoStore)
     }
   }
 }
 ```
 
-Task 3에서 `CorrectionPipeline`(`MediaPipeSkinMaskProvider`, `ClassicCorrector`를 받는다)을
-`AppRoot.init`에서 한 번 만들고 `EditModel` 생성 클로저로 넘긴다. 바뀌면 이 예시도 같은 변경에서 고친다.
+`CorrectionPipeline`은 `AppRoot.init`에서 한 번 만들고, 앨범 편집(`EditModel`)과 촬영(Task 6)이
+같은 인스턴스를 쓴다. 바뀌면 이 예시도 같은 변경에서 고친다.
 
 ## 라이트 모드 고정
 

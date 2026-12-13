@@ -16,53 +16,87 @@ paths:
 - 규칙: 화면마다 `@Observable final class XxxModel` 하나가 상태와 동작을 갖고, View는
   모델 상태를 그리고 모델 메서드만 부른다. 모델은 기본 격리(MainActor)로 둔다.
 - View에서 `CorrectionPipeline`, MediaPipe, Metal, PhotoKit을 직접 부르지 않는다.
-- 새 선택이 오면 이전 작업을 취소하고, 취소된 결과는 화면에 반영하지 않는다.
+- 편집 화면은 화면 크기 사본(긴 변 2048)에 모든 방식을 미리 한 번씩 돌려 두고, 방식을 고르면
+  저장해 둔 결과로 바로 바꾼다. 아직 없거나 실패한 방식만 앞 작업이 끝난 뒤 다시 돌린다.
+- 저장은 화면 사본이 아니라 원본 크기 사진을 다시 보정한다.
+- 고르지 않은 방식의 실패는 조용히 평범한 썸네일로 남고, 고른 방식의 실패만 오류로 보인다.
 - 확인: 모델 테스트로 선택 기억, 결과 반영, 오류 상태를 본다(testing.md).
 
 ```swift
-// Edit/EditModel.swift
+// Edit/EditModel.swift (save, dismissFailure 생략)
 @Observable
-final class EditModel {
+final class EditModel: Identifiable {
   private(set) var shownPhoto: CGImage
   private(set) var selectedMethod: CorrectionMethod
   private(set) var failure: AppError?
+  private(set) var isComparing = false
 
-  private let original: CGImage
+  /// What the photo area draws: the uncorrected copy while the user holds compare.
+  var displayedPhoto: CGImage { isComparing ? preview : shownPhoto }
+
+  static let previewPixelSize = 2048
+
+  private let preview: CGImage
+  private let plainThumbnail: CGImage
   private let pipeline: CorrectionPipeline
   private let methodStore: MethodStore
+  private var previews: [CorrectionMethod: CGImage] = [:]
+  private var thumbnails: [CorrectionMethod: CGImage] = [:]
   private var renderTask: Task<Void, Never>?
 
-  init(original: CGImage, pipeline: CorrectionPipeline, methodStore: MethodStore) {
-    self.original = original
-    self.shownPhoto = original
-    self.selectedMethod = methodStore.load()
+  init(photo: PickedPhoto, pipeline: CorrectionPipeline, methodStore: MethodStore) {
+    preview = Thumbnail.make(from: photo.image, maxPixelSize: Self.previewPixelSize)
+    shownPhoto = preview
+    plainThumbnail = photo.thumbnail
+    selectedMethod = methodStore.load()
     self.pipeline = pipeline
     self.methodStore = methodStore
+    renderTask = Task { await renderPreviews() }
   }
 
   func select(_ method: CorrectionMethod) {
+    guard method != selectedMethod else { return }
     selectedMethod = method
     methodStore.save(method)
-    renderTask?.cancel()  // A newer choice wins; the stale render must not land.
-    renderTask = Task { [original, pipeline] in
-      do {
-        let corrected = try await pipeline.apply(method, to: original)
-        try Task.checkCancellation()
-        shownPhoto = corrected
-        failure = nil
-      } catch is CancellationError {
-        return
-      } catch let error as AppError {
-        failure = error
-      } catch {
-        failure = AppError(.renderFailed, causedBy: error)
+    if let rendered = previews[method] {
+      shownPhoto = rendered
+    } else {
+      // Not rendered yet, or it failed: queue a pass after the current one.
+      renderTask = Task { [previous = renderTask] in
+        await previous?.value
+        await renderPreviews()
       }
     }
   }
 
+  func thumbnail(for method: CorrectionMethod) -> CGImage {
+    thumbnails[method] ?? plainThumbnail
+  }
+
+  func beginComparing() { isComparing = true }
+  func endComparing() { isComparing = false }
+
   /// Lets tests await the latest render without sleeping.
   func waitForRender() async {
     await renderTask?.value
+  }
+
+  private func renderPreviews() async {
+    for method in CorrectionMethod.allCases where previews[method] == nil {
+      do {
+        let corrected = try await pipeline.apply(method, to: preview)
+        previews[method] = corrected
+        thumbnails[method] = Thumbnail.make(
+          from: corrected, maxPixelSize: PickedPhoto.thumbnailPixelSize)
+        if method == selectedMethod { shownPhoto = corrected }
+      } catch is CancellationError {
+        return
+      } catch {
+        let failure = error as? AppError ?? AppError(.renderFailed, causedBy: error)
+        Log.correction.error("render failed: \(failure.code.rawValue, privacy: .public)")
+        if method == selectedMethod { self.failure = failure }
+      }
+    }
   }
 }
 ```
@@ -76,7 +110,8 @@ final class EditModel {
 - 글자는 iOS 글자 스타일(Dynamic Type)에 대응시킨다. 터치 영역은 44pt 이상이다.
 - 보정 방식 줄은 `CorrectionMethod.allCases`를 그대로 그린다. 방식 이름을 화면에 적어 넣지 않는다.
 - 얼굴 인식 표시, 색감 필터 줄, 강도 슬라이더는 만들지 않는다.
-- 원본 비교는 버튼을 누르고 있는 동안만 원본을 보이고, 손을 떼면 돌아온다.
+- 원본 비교는 버튼을 누르고 있는 동안만 원본을 보이고, 손을 떼면 돌아온다. 버튼과 '원본' 배지는
+  `Design/CompareButton`, `Design/OriginalBadge`이고 카메라 화면도 같은 것을 쓴다.
 
 ## 사진
 

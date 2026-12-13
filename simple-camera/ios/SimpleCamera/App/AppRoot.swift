@@ -8,9 +8,12 @@ final class AppRoot {
     let methodStore = MethodStore(defaults: .standard)
     let photoSaver = PhotoLibrarySaver()
     let lastSavedPhotoStore = LastSavedPhotoStore(directory: .applicationSupportDirectory)
+    let pipeline = CorrectionPipeline(
+      skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
+      classicCorrector: ClassicCorrector(recipe: .standard))
     cameraModel = CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { photo in
       EditModel(
-        photo: photo, methodStore: methodStore, photoSaver: photoSaver,
+        photo: photo, pipeline: pipeline, methodStore: methodStore, photoSaver: photoSaver,
         lastSavedPhotoStore: lastSavedPhotoStore)
     }
   }

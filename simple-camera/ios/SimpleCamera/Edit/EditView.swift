@@ -67,13 +67,16 @@ struct EditView: View {
       .aspectRatio(3 / 4, contentMode: .fit)
       .overlay {
         // Contain, not fill: what you see is what gets saved.
-        Image(decorative: model.shownPhoto, scale: 1)
+        Image(decorative: model.displayedPhoto, scale: 1)
           .resizable()
           .scaledToFit()
       }
       .clipped()
       .overlay(alignment: .top) {
-        if showsSavedHUD {
+        if model.isComparing {
+          OriginalBadge()
+            .padding(.top, Spacing.md)
+        } else if showsSavedHUD {
           SavedHUD()
             .padding(.top, Spacing.md)
             .transition(.opacity)
@@ -82,14 +85,21 @@ struct EditView: View {
       .animation(.default, value: showsSavedHUD)
       .layoutPriority(1)
       .accessibilityElement()
-      .accessibilityLabel("편집 중인 사진")
+      .accessibilityLabel(model.isComparing ? "원본 사진" : "편집 중인 사진")
+      .overlay(alignment: .bottomTrailing) {
+        CompareButton(isPressed: model.isComparing) { pressing in
+          if pressing { model.beginComparing() } else { model.endComparing() }
+        }
+        .padding(.trailing, Spacing.edge)
+        .padding(.bottom, Spacing.md)
+      }
   }
 
   private var sheet: some View {
     VStack(spacing: 0) {
       MethodPicker(
         selected: model.selectedMethod,
-        thumbnail: { _ in model.methodThumbnail },
+        thumbnail: { model.thumbnail(for: $0) },
         onSelect: model.select
       )
       .padding(.top, Self.methodRowTop)

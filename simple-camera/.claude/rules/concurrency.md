@@ -30,8 +30,9 @@ paths:
 
 ## 취소
 
-- 사용자의 새 선택은 이전 작업을 취소한다. 긴 단계 사이에서 `Task.checkCancellation()`을 부른다.
-- 결과를 화면에 넣기 전에 취소를 다시 확인한다(screens.md `EditModel.select`).
+- 긴 단계 사이에서 `Task.checkCancellation()`을 부른다(correction.md `CorrectionPipeline.apply`).
+- 편집 화면은 방식마다 결과를 미리 만들어 두므로 방식 선택이 작업을 취소하지 않는다(screens.md).
+  새 작업이 이전 결과를 무효로 만드는 곳은 결과를 화면에 넣기 전에 취소를 다시 확인한다.
 - `CancellationError`는 오류 문구로 보이지 않는다.
 - `Task.detached`는 우선순위와 취소를 끊으므로 쓰지 않는다. 꼭 필요하면 이유를 주석에 적는다.
 

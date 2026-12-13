@@ -29,26 +29,34 @@ paths:
   동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다).
 - 픽셀 비교 허용 오차는 테스트 안에 이름 있는 상수로 적는다. 8비트 채널 차이 1 이하에서 시작한다.
 - `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`).
+- 작업 도중에 끼어드는 동작은 대역의 훅으로 재현한다(`RecordingPhotoSaver.onNextSave`:
+  저장 중에 방식을 고르는 경우).
+- 화면 크기 사본과 원본 크기를 구분하는 테스트는 2048보다 큰 사진을 쓰고, provider가 받은
+  크기(`requestedSizes`)를 본다.
 - 테스트만을 위해 앱 코드를 public으로 바꾸지 않는다. `@testable import SimpleCamera`를 쓴다.
 
 ```swift
 actor RecordingSkinMaskProvider: SkinMaskProvider {
   private let mask: SkinMask?
-  private(set) var requests = 0
+  private let error: (any Error)?
+  private(set) var requestedSizes: [CGSize] = []
+  var requests: Int { requestedSizes.count }
 
-  init(mask: SkinMask?) {
+  init(mask: SkinMask?, failingWith error: (any Error)? = nil) {
     self.mask = mask
+    self.error = error
   }
 
   func skinMask(for photo: CGImage) async throws -> SkinMask? {
-    requests += 1
+    requestedSizes.append(CGSize(width: photo.width, height: photo.height))
+    if let error { throw error }
     return mask
   }
 }
 
 struct CorrectionPipelineTests {
   @Test func photoWithoutFaceComesBackUnchanged() async throws {
-    let photo = try solidImage(gray: 0.5)  // Fixture helper drawing a 4x4 gray CGImage.
+    let photo = try solidImage(width: 4, height: 4)  // Fixtures/TestImages.swift, gray 0.5.
     let provider = RecordingSkinMaskProvider(mask: nil)
     let pipeline = CorrectionPipeline(
       skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))

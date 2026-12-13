@@ -18,7 +18,11 @@ struct CameraModelTests {
   private func makeModel() -> CameraModel {
     CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { [methodStore, lastSavedPhotoStore] in
       EditModel(
-        photo: $0, methodStore: methodStore, photoSaver: RecordingPhotoSaver(),
+        photo: $0,
+        pipeline: CorrectionPipeline(
+          skinMaskProvider: RecordingSkinMaskProvider(mask: nil),
+          classicCorrector: ClassicCorrector(recipe: .standard)),
+        methodStore: methodStore, photoSaver: RecordingPhotoSaver(),
         lastSavedPhotoStore: lastSavedPhotoStore)
     }
   }
