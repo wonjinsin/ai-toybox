@@ -60,7 +60,9 @@ nonisolated final class ClassicCorrector: Sendable {
     vertical.endEncoding()
 
     try await Self.run(commandBuffer)
-    guard let corrected = photoContext.makeImage() else { throw AppError(.renderFailed) }
+    // The context reads photoBuffer's memory but does not retain the buffer.
+    let corrected = withExtendedLifetime(photoBuffer) { photoContext.makeImage() }
+    guard let corrected else { throw AppError(.renderFailed) }
     return corrected
   }
 

@@ -15,14 +15,22 @@ nonisolated func fixturePhoto(_ name: String) throws -> CGImage {
 
 /// Mask weight (0...255) at a point given as fractions of width and height, from the top.
 nonisolated func maskValue(_ mask: CGImage, x: Double, y: Double) throws -> UInt8 {
-  var pixels = [UInt8](repeating: 0, count: mask.width * mask.height)
-  let context = try #require(
-    CGContext(
-      data: &pixels, width: mask.width, height: mask.height, bitsPerComponent: 8,
-      bytesPerRow: mask.width, space: CGColorSpaceCreateDeviceGray(),
-      bitmapInfo: CGImageAlphaInfo.none.rawValue))
-  context.draw(mask, in: CGRect(x: 0, y: 0, width: mask.width, height: mask.height))
+  let pixels = try grayPixels(of: mask)
   let column = min(Int(x * Double(mask.width)), mask.width - 1)
   let row = min(Int(y * Double(mask.height)), mask.height - 1)
   return pixels[row * mask.width + column]
+}
+
+/// One byte per pixel of a gray image, row 0 at the top.
+nonisolated func grayPixels(of mask: CGImage) throws -> [UInt8] {
+  var pixels = [UInt8](repeating: 0, count: mask.width * mask.height)
+  try pixels.withUnsafeMutableBytes { bytes in
+    let context = try #require(
+      CGContext(
+        data: bytes.baseAddress, width: mask.width, height: mask.height, bitsPerComponent: 8,
+        bytesPerRow: mask.width, space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGImageAlphaInfo.none.rawValue))
+    context.draw(mask, in: CGRect(x: 0, y: 0, width: mask.width, height: mask.height))
+  }
+  return pixels
 }

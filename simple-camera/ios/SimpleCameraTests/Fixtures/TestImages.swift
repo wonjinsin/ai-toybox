@@ -40,13 +40,16 @@ nonisolated func noisyImage(width: Int, height: Int) throws -> CGImage {
     pixels[index * 4 + 1] = value
     pixels[index * 4 + 2] = value
   }
-  let context = try #require(
-    CGContext(
-      data: &pixels, width: width, height: height, bitsPerComponent: 8,
-      bytesPerRow: width * 4,
-      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-  return try #require(context.makeImage())
+  // The context must not outlive the pointer it draws from.
+  return try pixels.withUnsafeMutableBytes { bytes in
+    let context = try #require(
+      CGContext(
+        data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    return try #require(context.makeImage())
+  }
 }
 
 /// A gray mask that is 0 left of `edge` (a fraction of the width) and 255 from it on.
@@ -66,13 +69,15 @@ nonisolated func halfMask(width: Int, height: Int, edge: Double = 0.5) throws ->
 /// RGBA8 sRGB bytes of an image, row 0 at the top, for pixel comparisons.
 nonisolated func rgbaPixels(of image: CGImage) throws -> [UInt8] {
   var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-  let context = try #require(
-    CGContext(
-      data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
-      bytesPerRow: image.width * 4,
-      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-  context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  try pixels.withUnsafeMutableBytes { bytes in
+    let context = try #require(
+      CGContext(
+        data: bytes.baseAddress, width: image.width, height: image.height,
+        bitsPerComponent: 8, bytesPerRow: image.width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  }
   return pixels
 }
 
