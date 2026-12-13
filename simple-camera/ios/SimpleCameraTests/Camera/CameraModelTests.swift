@@ -9,14 +9,21 @@ struct CameraModelTests {
     directory: FileManager.default.temporaryDirectory
       .appendingPathComponent("CameraModelTests-\(UUID().uuidString)"))
   private let methodStore: MethodStore
+  private let cameraPositionStore: CameraPositionStore
 
   init() throws {
     let defaults = try #require(UserDefaults(suiteName: "CameraModelTests.\(UUID().uuidString)"))
     methodStore = MethodStore(defaults: defaults)
+    cameraPositionStore = CameraPositionStore(defaults: defaults)
   }
 
-  private func makeModel() -> CameraModel {
-    CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { [methodStore, lastSavedPhotoStore] in
+  private func makeModel(
+    cameraSession: RecordingCameraSession = RecordingCameraSession()
+  ) -> CameraModel {
+    CameraModel(
+      lastSavedPhotoStore: lastSavedPhotoStore, cameraPositionStore: cameraPositionStore,
+      cameraSession: cameraSession
+    ) { [methodStore, lastSavedPhotoStore] in
       EditModel(
         photo: $0,
         pipeline: CorrectionPipeline(
@@ -68,5 +75,73 @@ struct CameraModelTests {
 
     #expect(model.editModel == nil)
     #expect(model.albumThumbnail != nil)
+  }
+
+  @Test func startsWithTheRememberedCamera() async {
+    cameraPositionStore.save(.front)
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+
+    await model.startCamera()
+
+    #expect(await session.startedPositions == [.front])
+    #expect(model.cameraStatus == .running)
+  }
+
+  @Test func deniedAccessShowsThePermissionScreenWithoutAnAlert() async {
+    let session = RecordingCameraSession(grantsAccess: false)
+    let model = makeModel(cameraSession: session)
+
+    await model.startCamera()
+
+    #expect(model.cameraStatus == .denied)
+    #expect(model.failure == nil)
+    #expect(await session.startedPositions.isEmpty)
+  }
+
+  @Test func deviceWithoutACameraKeepsTheEmptyFrameWithoutAnAlert() async {
+    let model = makeModel(cameraSession: RecordingCameraSession(hasCamera: false))
+
+    await model.startCamera()
+
+    #expect(model.cameraStatus == .unavailable)
+    #expect(model.failure == nil)
+  }
+
+  @Test func flippingSwitchesAndRemembersTheCamera() async {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+
+    model.flipCamera()
+    await model.waitForSession()
+
+    #expect(await session.switchedPositions == [.front])
+    #expect(model.cameraPosition == .front)
+    #expect(cameraPositionStore.load() == .front)
+  }
+
+  @Test func flippingWithoutARunningCameraChangesNothing() async {
+    let session = RecordingCameraSession(hasCamera: false)
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+
+    model.flipCamera()
+    await model.waitForSession()
+
+    #expect(await session.switchedPositions.isEmpty)
+    #expect(cameraPositionStore.load() == .back)
+  }
+
+  @Test func stoppingTheCameraStopsTheSession() async {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+
+    model.stopCamera()
+    await model.waitForSession()
+
+    #expect(await session.stops == 1)
+    #expect(model.cameraStatus == .idle)
   }
 }

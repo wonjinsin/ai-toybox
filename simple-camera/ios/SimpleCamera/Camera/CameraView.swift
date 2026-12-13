@@ -1,8 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Camera screen skeleton from design/camera.html: a 3:4 photo slot on top and a white sheet
-/// holding the album, shutter and flip slots. Preview, capture and flip come in later tasks.
+/// Camera screen from design/camera.html: the 3:4 live preview on top and a white sheet holding
+/// the album, shutter and flip buttons. Without camera access the permission screen replaces it.
 struct CameraView: View {
   let model: CameraModel
 
@@ -14,6 +14,34 @@ struct CameraView: View {
     if let editModel = model.editModel {
       EditView(model: editModel, onClose: model.closeEditor)
     } else {
+      cameraOrPermission
+        // Runs again when the editor closes, so the camera comes back after it.
+        .task { await model.startCamera() }
+        .onDisappear(perform: model.stopCamera)
+        .onChange(of: pickedItem) { _, item in
+          guard let item else { return }
+          pickedItem = nil
+          Task {
+            // A failed transfer arrives as nil and the model reports it as unreadable.
+            let data = try? await item.loadTransferable(type: Data.self)
+            await model.openPhoto(data)
+          }
+        }
+        .alert(
+          model.failure.map(ErrorText.message(for:)) ?? "",
+          isPresented: Binding(
+            get: { model.failure != nil },
+            set: { if !$0 { model.dismissFailure() } })
+        ) {
+          Button("확인", role: .cancel) {}
+        }
+    }
+  }
+
+  @ViewBuilder private var cameraOrPermission: some View {
+    if model.cameraStatus == .denied {
+      PermissionView(pickedItem: $pickedItem)
+    } else {
       camera
     }
   }
@@ -22,6 +50,12 @@ struct CameraView: View {
     VStack(spacing: 0) {
       Palette.grouped.color
         .aspectRatio(3 / 4, contentMode: .fit)
+        .overlay {
+          // Without a running camera, as on the simulator, the empty frame stays.
+          if model.cameraStatus == .running {
+            CameraPreview(connect: model.connectPreview)
+          }
+        }
         // The frame takes its full 3:4 height first; the sheet gets what is left.
         .layoutPriority(1)
         .accessibilityElement()
@@ -31,23 +65,6 @@ struct CameraView: View {
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
-    .onChange(of: pickedItem) { _, item in
-      guard let item else { return }
-      pickedItem = nil
-      Task {
-        // A failed transfer arrives as nil and the model reports it as unreadable.
-        let data = try? await item.loadTransferable(type: Data.self)
-        await model.openPhoto(data)
-      }
-    }
-    .alert(
-      model.failure.map(ErrorText.message(for:)) ?? "",
-      isPresented: Binding(
-        get: { model.failure != nil },
-        set: { if !$0 { model.dismissFailure() } })
-    ) {
-      Button("확인", role: .cancel) {}
-    }
   }
 
   private var sheet: some View {
@@ -77,7 +94,7 @@ struct CameraView: View {
       Spacer()
       ShutterSlot()
       Spacer()
-      FlipSlot()
+      FlipButton(action: model.flipCamera)
     }
     .padding(.horizontal, Spacing.edge)
     .frame(height: Size.captureRow)
@@ -133,17 +150,21 @@ private struct ShutterSlot: View {
   }
 }
 
-private struct FlipSlot: View {
+private struct FlipButton: View {
+  let action: () -> Void
+
   var body: some View {
-    Circle()
-      .fill(Palette.grouped.color)
-      .overlay {
-        Image(systemName: "arrow.triangle.2.circlepath.camera")
-          .font(.title3)
-          .foregroundStyle(Palette.label.color)
-      }
-      .frame(width: Size.roundButton, height: Size.roundButton)
-      .accessibilityElement()
-      .accessibilityLabel("전면·후면 카메라 전환")
+    Button(action: action) {
+      Circle()
+        .fill(Palette.grouped.color)
+        .overlay {
+          Image(systemName: "arrow.triangle.2.circlepath.camera")
+            .font(.title3)
+            .foregroundStyle(Palette.label.color)
+        }
+        .frame(width: Size.roundButton, height: Size.roundButton)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("전면·후면 카메라 전환")
   }
 }

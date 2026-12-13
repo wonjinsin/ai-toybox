@@ -1,0 +1,16 @@
+import AVFoundation
+
+/// Camera access and the live capture session. A protocol so the camera screen's model can be
+/// tested without camera hardware.
+nonisolated protocol CameraSession: Sendable {
+  /// Asks for access the first time. `false` means the user denied it or it is restricted.
+  func requestAccess() async -> Bool
+  /// Starts showing `position`. `false` means there is no usable camera there, as on the
+  /// simulator.
+  func start(_ position: CameraPosition) async -> Bool
+  /// Moves the running session to `position`.
+  func switchTo(_ position: CameraPosition) async
+  func stop() async
+  /// Points a preview layer at the session.
+  @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer)
+}

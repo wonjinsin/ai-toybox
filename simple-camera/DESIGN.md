@@ -251,7 +251,7 @@ pt 값은 시안의 기준 크기다. SwiftUI에서는 같은 크기의 iOS 글�
 76pt `grouped` 원 안 34pt 아이콘, Title 2 제목, Subheadline 설명, 주 버튼 '설정 열기', 보조 텍스트 버튼 '앨범 사진 보정하기'. 권한이 없어도 앨범 보정으로 가는 길을 남긴다.
 
 ### 아이콘
-앱에서는 SF Symbols를 쓴다. HTML의 SVG는 대역이고 주석에 대상 심볼 이름을 적어 두었다(`circle.lefthalf.filled`, `arrow.triangle.2.circlepath.camera`, `chevron.left`, `checkmark`). 권한 화면의 카메라 사선 아이콘은 정확한 심볼 이름을 아직 확인하지 않았다.
+앱에서는 SF Symbols를 쓴다. HTML의 SVG는 대역이고 주석에 대상 심볼 이름을 적어 두었다(`circle.lefthalf.filled`, `arrow.triangle.2.circlepath.camera`, `chevron.left`, `checkmark`). 권한 화면의 카메라 사선 아이콘은 `video.slash`다. `camera.slash`라는 심볼은 없다(iOS 27.2 시뮬레이터에서 테스트로 확인).
 
 ### 미정: 모션과 햅틱
 아직 정하지 않았다. 정해야 할 순간은 셔터 누름, 선택 링 바뀜, 누르는 동안 원본으로 크로스페이드, 찍은 사진이 앨범 썸네일로 날아감, HUD 들어오고 나감이다. 햅틱 후보는 셔터에 impact, 방식 변경에 selection이다. 길이와 곡선 값은 정하지 않았다.

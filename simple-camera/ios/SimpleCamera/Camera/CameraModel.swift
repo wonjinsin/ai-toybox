@@ -1,27 +1,90 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import Observation
 
-/// State of the camera screen. For now: the album button and opening a picked photo.
-/// The capture session joins in Task 5.
+/// State of the camera screen: the live camera, the album button and opening a picked photo.
 @Observable
 final class CameraModel {
+  /// What the photo frame shows.
+  enum CameraStatus: Equatable {
+    /// Not started yet, or stopped while the editor is open.
+    case idle
+    case running
+    /// No usable camera, as on the simulator: the empty frame stays, without an alert.
+    case unavailable
+    /// Access denied or restricted: the permission screen replaces the camera.
+    case denied
+  }
+
   /// `nil` shows the photo icon: this app has not saved a photo yet.
   private(set) var albumThumbnail: CGImage?
   /// Non-nil presents the editor.
   private(set) var editModel: EditModel?
   private(set) var failure: AppError?
+  private(set) var cameraStatus: CameraStatus = .idle
+  private(set) var cameraPosition: CameraPosition
 
   private let lastSavedPhotoStore: LastSavedPhotoStore
+  private let cameraPositionStore: CameraPositionStore
+  private let cameraSession: any CameraSession
   private let makeEditModel: (PickedPhoto) -> EditModel
+  /// The latest session call. Each one waits for the one before, so the session sees them in
+  /// the order the screen asked.
+  private var sessionTask: Task<Void, Never>?
 
   init(
-    lastSavedPhotoStore: LastSavedPhotoStore,
-    makeEditModel: @escaping (PickedPhoto) -> EditModel
+    lastSavedPhotoStore: LastSavedPhotoStore, cameraPositionStore: CameraPositionStore,
+    cameraSession: any CameraSession, makeEditModel: @escaping (PickedPhoto) -> EditModel
   ) {
     self.lastSavedPhotoStore = lastSavedPhotoStore
+    self.cameraPositionStore = cameraPositionStore
+    self.cameraSession = cameraSession
     self.makeEditModel = makeEditModel
     albumThumbnail = lastSavedPhotoStore.load()
+    cameraPosition = cameraPositionStore.load()
+  }
+
+  /// Asks for access the first time, then starts the remembered camera.
+  func startCamera() async {
+    await enqueueSessionCall { [self] in
+      guard await cameraSession.requestAccess() else {
+        cameraStatus = .denied
+        return
+      }
+      if await cameraSession.start(cameraPosition) {
+        cameraStatus = .running
+      } else {
+        cameraStatus = .unavailable
+        Log.camera.error("camera unavailable")
+      }
+    }.value
+  }
+
+  /// Points the preview layer at the camera session.
+  func connectPreview(_ preview: AVCaptureVideoPreviewLayer) {
+    cameraSession.connect(preview)
+  }
+
+  /// Switches between the front and back camera and remembers the choice.
+  func flipCamera() {
+    guard cameraStatus == .running else { return }
+    let position: CameraPosition = cameraPosition == .back ? .front : .back
+    cameraPosition = position
+    cameraPositionStore.save(position)
+    enqueueSessionCall { [cameraSession] in await cameraSession.switchTo(position) }
+  }
+
+  /// Stops the camera while the editor covers it.
+  func stopCamera() {
+    // The permission screen stays as it is; only a live camera goes back to idle.
+    if cameraStatus == .running { cameraStatus = .idle }
+    enqueueSessionCall { [cameraSession] in await cameraSession.stop() }
+  }
+
+  /// Lets tests await queued session calls without sleeping.
+  func waitForSession() async {
+    await sessionTask?.value
   }
 
   /// `data` is `nil` when the picker could not hand over the photo's bytes.
@@ -45,5 +108,17 @@ final class CameraModel {
 
   func dismissFailure() {
     failure = nil
+  }
+
+  @discardableResult
+  private func enqueueSessionCall(
+    _ call: @escaping () async -> Void
+  ) -> Task<Void, Never> {
+    let task = Task { [previous = sessionTask] in
+      await previous?.value
+      await call()
+    }
+    sessionTask = task
+    return task
   }
 }

@@ -11,7 +11,11 @@ final class AppRoot {
     let pipeline = CorrectionPipeline(
       skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
       classicCorrector: ClassicCorrector(recipe: .standard))
-    cameraModel = CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { photo in
+    cameraModel = CameraModel(
+      lastSavedPhotoStore: lastSavedPhotoStore,
+      cameraPositionStore: CameraPositionStore(defaults: .standard),
+      cameraSession: CaptureSession()
+    ) { photo in
       EditModel(
         photo: photo, pipeline: pipeline, methodStore: methodStore, photoSaver: photoSaver,
         lastSavedPhotoStore: lastSavedPhotoStore)
