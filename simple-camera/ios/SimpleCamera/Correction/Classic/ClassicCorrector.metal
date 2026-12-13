@@ -139,3 +139,26 @@ kernel void sharpenOutsideSkin(device const uchar4 *photo [[buffer(0)]],
   float3 sharpened = rgb + params.sharpenAmount * (rgb - fineMean(photo, gid, params));
   corrected[index] = premultipliedPixel(sharpened, source.a);
 }
+
+// Live frames, before pass 1: copies a camera frame (any 8-bit texture layout) into the packed
+// RGBA buffer the passes read, so preview and photo share every pass above.
+kernel void packFrame(device uchar4 *photo [[buffer(0)]],
+                      constant ClassicParams &params [[buffer(1)]],
+                      texture2d<float, access::read> frame [[texture(0)]],
+                      uint2 gid [[thread_position_in_grid]]) {
+  if (gid.x >= params.width || gid.y >= params.height) {
+    return;
+  }
+  photo[gid.y * params.width + gid.x] = uchar4(round(frame.read(gid) * 255.0));
+}
+
+// Live frames, after pass 3: writes the corrected pixels into the frame shown on screen.
+kernel void unpackFrame(device const uchar4 *corrected [[buffer(0)]],
+                        constant ClassicParams &params [[buffer(1)]],
+                        texture2d<float, access::write> output [[texture(0)]],
+                        uint2 gid [[thread_position_in_grid]]) {
+  if (gid.x >= params.width || gid.y >= params.height) {
+    return;
+  }
+  output.write(float4(corrected[gid.y * params.width + gid.x]) / 255.0, gid);
+}

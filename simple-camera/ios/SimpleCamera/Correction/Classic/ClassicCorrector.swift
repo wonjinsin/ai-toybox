@@ -35,13 +35,7 @@ nonisolated final class ClassicCorrector: Sendable {
     }
     try Task.checkCancellation()
 
-    var params = ClassicParams(
-      width: UInt32(width), height: UInt32(height),
-      radius: Int32(Self.pixelRadius(recipe.smoothingRadius, width: width, height: height)),
-      epsilon: recipe.smoothingEpsilon,
-      detailRadius: Int32(Self.pixelRadius(recipe.detailRadius, width: width, height: height)),
-      textureAmount: recipe.textureAmount,
-      whiteningAmount: recipe.whiteningAmount, sharpenAmount: recipe.sharpenAmount)
+    var params = ClassicParams(recipe: recipe, width: width, height: height)
     guard let commandBuffer = kernels.queue.makeCommandBuffer() else {
       throw AppError(.renderFailed)
     }
@@ -96,7 +90,7 @@ nonisolated final class ClassicCorrector: Sendable {
   }
 
   /// Draws the mask stretched to the photo size as one byte per pixel.
-  private static func drawGray(
+  static func drawGray(
     _ image: CGImage, into buffer: any MTLBuffer, width: Int, height: Int
   ) -> Bool {
     guard
@@ -126,7 +120,7 @@ nonisolated final class ClassicCorrector: Sendable {
 
 extension ClassicCorrector {
   /// Must match `ClassicParams` in ClassicCorrector.metal field for field.
-  nonisolated fileprivate struct ClassicParams {
+  nonisolated struct ClassicParams {
     var width: UInt32
     var height: UInt32
     var radius: Int32
@@ -135,15 +129,32 @@ extension ClassicCorrector {
     var textureAmount: Float
     var whiteningAmount: Float
     var sharpenAmount: Float
+
+    /// The recipe for a picture of this size, with its radii turned into pixels.
+    init(recipe: ClassicRecipe, width: Int, height: Int) {
+      self.width = UInt32(width)
+      self.height = UInt32(height)
+      radius = Int32(
+        ClassicCorrector.pixelRadius(recipe.smoothingRadius, width: width, height: height))
+      epsilon = recipe.smoothingEpsilon
+      detailRadius = Int32(
+        ClassicCorrector.pixelRadius(recipe.detailRadius, width: width, height: height))
+      textureAmount = recipe.textureAmount
+      whiteningAmount = recipe.whiteningAmount
+      sharpenAmount = recipe.sharpenAmount
+    }
   }
 
   /// Metal state built once; creating pipelines per render would cost milliseconds each time.
-  nonisolated fileprivate struct Kernels: Sendable {
+  nonisolated struct Kernels: Sendable {
     let device: any MTLDevice
     let queue: any MTLCommandQueue
     let horizontal: any MTLComputePipelineState
     let correctSkin: any MTLComputePipelineState
     let sharpenOutsideSkin: any MTLComputePipelineState
+    /// Live frames only: into and out of the packed RGBA layout the passes above read.
+    let packFrame: any MTLComputePipelineState
+    let unpackFrame: any MTLComputePipelineState
 
     init?() {
       guard let device = MTLCreateSystemDefaultDevice(),
@@ -152,28 +163,35 @@ extension ClassicCorrector {
         let horizontalFunction = library.makeFunction(name: "smoothHorizontal"),
         let skinFunction = library.makeFunction(name: "correctSkin"),
         let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
+        let packFunction = library.makeFunction(name: "packFrame"),
+        let unpackFunction = library.makeFunction(name: "unpackFrame"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
         let correctSkin = try? device.makeComputePipelineState(function: skinFunction),
-        let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction)
+        let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction),
+        let packFrame = try? device.makeComputePipelineState(function: packFunction),
+        let unpackFrame = try? device.makeComputePipelineState(function: unpackFunction)
       else { return nil }
       self.device = device
       self.queue = queue
       self.horizontal = horizontal
       self.correctSkin = correctSkin
       self.sharpenOutsideSkin = sharpenOutsideSkin
+      self.packFrame = packFrame
+      self.unpackFrame = unpackFrame
     }
   }
 
-  /// Encodes one compute pass over every pixel. Buffers bind from index 0 in order and the
-  /// params go right after them, matching every kernel in ClassicCorrector.metal.
-  nonisolated fileprivate struct PassEncoder {
+  /// Encodes one compute pass over every pixel. Buffers and textures each bind from index 0 in
+  /// order and the params go right after the buffers, matching every kernel in
+  /// ClassicCorrector.metal.
+  nonisolated struct PassEncoder {
     let commandBuffer: any MTLCommandBuffer
     let width: Int
     let height: Int
 
     func run(
       _ pipeline: any MTLComputePipelineState, buffers: [any MTLBuffer],
-      params: inout ClassicParams
+      textures: [any MTLTexture] = [], params: inout ClassicParams
     ) throws {
       guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
         throw AppError(.renderFailed)
@@ -181,6 +199,9 @@ extension ClassicCorrector {
       encoder.setComputePipelineState(pipeline)
       for (index, buffer) in buffers.enumerated() {
         encoder.setBuffer(buffer, offset: 0, index: index)
+      }
+      for (index, texture) in textures.enumerated() {
+        encoder.setTexture(texture, index: index)
       }
       encoder.setBytes(
         &params, length: MemoryLayout<ClassicParams>.stride, index: buffers.count)

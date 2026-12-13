@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import ImageIO
 import Testing
@@ -89,4 +90,52 @@ nonisolated func redVariance(_ pixels: [UInt8], width: Int, columns: Range<Int>)
     .map { Double(pixels[$0]) }
   let mean = values.reduce(0, +) / Double(values.count)
   return values.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(values.count)
+}
+
+/// A Metal-ready BGRA pixel buffer holding `image`, laid out like a camera video frame.
+nonisolated func bgraPixelBuffer(of image: CGImage) throws -> CVPixelBuffer {
+  var buffer: CVPixelBuffer?
+  let attributes =
+    [
+      kCVPixelBufferMetalCompatibilityKey: true,
+      kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
+    ] as CFDictionary
+  CVPixelBufferCreate(
+    kCFAllocatorDefault, image.width, image.height, kCVPixelFormatType_32BGRA, attributes,
+    &buffer)
+  let frame = try #require(buffer)
+  CVPixelBufferLockBaseAddress(frame, [])
+  defer { CVPixelBufferUnlockBaseAddress(frame, []) }
+  let context = try #require(
+    CGContext(
+      data: CVPixelBufferGetBaseAddress(frame), width: image.width, height: image.height,
+      bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(frame),
+      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue
+        | CGImageAlphaInfo.premultipliedFirst.rawValue))
+  context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  return frame
+}
+
+/// RGBA8 bytes of a BGRA pixel buffer, row 0 at the top, to compare with `rgbaPixels(of:)`.
+nonisolated func rgbaPixels(of frame: CVPixelBuffer) -> [UInt8] {
+  CVPixelBufferLockBaseAddress(frame, .readOnly)
+  defer { CVPixelBufferUnlockBaseAddress(frame, .readOnly) }
+  let width = CVPixelBufferGetWidth(frame)
+  let height = CVPixelBufferGetHeight(frame)
+  let rowBytes = CVPixelBufferGetBytesPerRow(frame)
+  guard let base = CVPixelBufferGetBaseAddress(frame)?.assumingMemoryBound(to: UInt8.self)
+  else { return [] }
+  var pixels = [UInt8](repeating: 0, count: width * height * 4)
+  for y in 0..<height {
+    for x in 0..<width {
+      let source = base + y * rowBytes + x * 4
+      let target = (y * width + x) * 4
+      pixels[target] = source[2]
+      pixels[target + 1] = source[1]
+      pixels[target + 2] = source[0]
+      pixels[target + 3] = source[3]
+    }
+  }
+  return pixels
 }
