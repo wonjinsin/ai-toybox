@@ -319,6 +319,7 @@ struct CameraModelTests {
     let blocker = FileManager.default.temporaryDirectory
       .appendingPathComponent("CameraModelTests-blocker-\(UUID().uuidString)")
     try Data().write(to: blocker)
+    defer { try? FileManager.default.removeItem(at: blocker) }
     let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
     let saver = RecordingPhotoSaver()
     let model = makeModel(

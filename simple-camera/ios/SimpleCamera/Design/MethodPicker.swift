@@ -12,9 +12,10 @@ struct MethodPicker: View {
   private static let thumbSize: CGFloat = 56
   /// Room for the selection ring, so the scroll view does not clip it.
   private static let ringInset: CGFloat = 4
-  /// Space to leave above the picker in a sheet. The picker adds `ringInset` itself, so the
-  /// thumbnails land 56pt below the sheet top on the camera and the editor alike (DESIGN.md).
-  static let sheetTopPadding: CGFloat = 56 - ringInset
+  /// DESIGN.md: thumbnails sit this far below the sheet top on the camera and the editor alike.
+  private static let thumbnailsBelowSheetTop: CGFloat = 56
+  /// Space to leave above the picker in a sheet; the picker adds `ringInset` itself.
+  static let sheetTopPadding: CGFloat = thumbnailsBelowSheetTop - ringInset
 
   var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
