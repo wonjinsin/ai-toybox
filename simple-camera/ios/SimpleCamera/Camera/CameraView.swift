@@ -9,6 +9,16 @@ struct CameraView: View {
   @State private var pickedItem: PhotosPickerItem?
 
   var body: some View {
+    // Swapped in place rather than shown as a full-screen cover: on iOS 26 and 27 the cover
+    // came up without the status bar safe area and pushed the editor's bar underneath it.
+    if let editModel = model.editModel {
+      EditView(model: editModel, onClose: model.closeEditor)
+    } else {
+      camera
+    }
+  }
+
+  private var camera: some View {
     VStack(spacing: 0) {
       Palette.grouped.color
         .aspectRatio(3 / 4, contentMode: .fit)
@@ -29,13 +39,6 @@ struct CameraView: View {
         let data = try? await item.loadTransferable(type: Data.self)
         await model.openPhoto(data)
       }
-    }
-    .fullScreenCover(
-      item: Binding(
-        get: { model.editModel },
-        set: { if $0 == nil { model.closeEditor() } })
-    ) { editModel in
-      EditView(model: editModel, onClose: model.closeEditor)
     }
     .alert(
       model.failure.map(ErrorText.message(for:)) ?? "",
