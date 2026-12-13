@@ -1,8 +1,13 @@
+import PhotosUI
 import SwiftUI
 
 /// Camera screen skeleton from design/camera.html: a 3:4 photo slot on top and a white sheet
 /// holding the album, shutter and flip slots. Preview, capture and flip come in later tasks.
 struct CameraView: View {
+  let model: CameraModel
+
+  @State private var pickedItem: PhotosPickerItem?
+
   var body: some View {
     VStack(spacing: 0) {
       Palette.grouped.color
@@ -16,6 +21,30 @@ struct CameraView: View {
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
+    .onChange(of: pickedItem) { _, item in
+      guard let item else { return }
+      pickedItem = nil
+      Task {
+        // A failed transfer arrives as nil and the model reports it as unreadable.
+        let data = try? await item.loadTransferable(type: Data.self)
+        await model.openPhoto(data)
+      }
+    }
+    .fullScreenCover(
+      item: Binding(
+        get: { model.editModel },
+        set: { if $0 == nil { model.closeEditor() } })
+    ) { editModel in
+      EditView(model: editModel, onClose: model.closeEditor)
+    }
+    .alert(
+      model.failure.map(ErrorText.message(for:)) ?? "",
+      isPresented: Binding(
+        get: { model.failure != nil },
+        set: { if !$0 { model.dismissFailure() } })
+    ) {
+      Button("확인", role: .cancel) {}
+    }
   }
 
   private var sheet: some View {
@@ -34,8 +63,14 @@ struct CameraView: View {
   }
 
   private var captureRow: some View {
-    HStack {
-      AlbumSlot()
+    // Read on the main actor: the picker's label closure is Sendable.
+    let albumThumbnail = model.albumThumbnail
+    return HStack {
+      // The system picker needs no photo library permission.
+      PhotosPicker(selection: $pickedItem, matching: .images) {
+        AlbumSlot(thumbnail: albumThumbnail)
+      }
+      .accessibilityLabel("앨범에서 사진 고르기")
       Spacer()
       ShutterSlot()
       Spacer()
@@ -56,21 +91,27 @@ private enum Size {
   static let shutterCore: CGFloat = 58
 }
 
-/// Shows the photo icon; the last photo this app saved replaces it in Task 2.
+/// The last photo this app saved, or the photo icon when it has saved none.
 private struct AlbumSlot: View {
+  let thumbnail: CGImage?
+
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: Radius.thumb, style: .continuous)
-    shape
-      .fill(Palette.grouped.color)
-      .overlay { shape.strokeBorder(Palette.separator.color, lineWidth: 1) }
+    Palette.grouped.color
       .overlay {
-        Image(systemName: "photo")
-          .font(.title3)
-          .foregroundStyle(Palette.label.color)
+        if let thumbnail {
+          Image(decorative: thumbnail, scale: 1)
+            .resizable()
+            .scaledToFill()
+        } else {
+          Image(systemName: "photo")
+            .font(.title3)
+            .foregroundStyle(Palette.label.color)
+        }
       }
       .frame(width: Size.albumThumb, height: Size.albumThumb)
-      .accessibilityElement()
-      .accessibilityLabel("앨범에서 사진 고르기")
+      .clipShape(shape)
+      .overlay { shape.strokeBorder(Palette.separator.color, lineWidth: 1) }
   }
 }
 

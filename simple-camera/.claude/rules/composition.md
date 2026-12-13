@@ -8,7 +8,8 @@ paths:
 ## 객체 그래프
 
 - 규칙: 오래 사는 객체(파이프라인, provider, corrector, 저장소)는 `App/`에서 한 번 만들고,
-  각 주인에게 쓰는 것만 init으로 넘긴다. 화면 모델은 `AppRoot`의 make 메서드로 만든다.
+  각 주인에게 쓰는 것만 init으로 넘긴다. 화면 모델은 `AppRoot`가 만든다. 다른 화면에서
+  열리는 모델(`EditModel`)은 `AppRoot`가 만든 생성 클로저를 여는 쪽 모델에 넘긴다.
 - 금지: `static let shared`, 전역 변수, DI 컨테이너, 환경 값에 숨긴 의존성.
   예외는 `Shared/Log.swift`의 `Logger` 상수뿐이다.
 - 실패 경로: 모델 파일이 없어도 앱은 켜진다. provider는 처음 쓸 때
@@ -23,32 +24,32 @@ struct SimpleCameraApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView(root: root)
+      CameraView(model: root.cameraModel)
         .preferredColorScheme(.light)  // Light-only by product decision.
     }
   }
 }
 
+// App/AppRoot.swift
 /// Builds the object graph once. No singletons; every owner receives what it uses.
-@Observable
 final class AppRoot {
-  let methodStore = MethodStore(defaults: .standard)
-  let pipeline: CorrectionPipeline
+  let cameraModel: CameraModel
 
   init() {
-    pipeline = CorrectionPipeline(
-      skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
-      classicCorrector: ClassicCorrector(recipe: .standard))
-  }
-
-  func makeEditModel(for photo: CGImage) -> EditModel {
-    EditModel(original: photo, pipeline: pipeline, methodStore: methodStore)
+    let methodStore = MethodStore(defaults: .standard)
+    let photoSaver = PhotoLibrarySaver()
+    let lastSavedPhotoStore = LastSavedPhotoStore(directory: .applicationSupportDirectory)
+    cameraModel = CameraModel(lastSavedPhotoStore: lastSavedPhotoStore) { photo in
+      EditModel(
+        photo: photo, methodStore: methodStore, photoSaver: photoSaver,
+        lastSavedPhotoStore: lastSavedPhotoStore)
+    }
   }
 }
 ```
 
-`MediaPipeSkinMaskProvider(bundle:)`와 `ClassicCorrector(recipe:)`의 실제 init은 Task 3·4에서
-정한다. 바뀌면 이 예시도 같은 변경에서 고친다.
+Task 3에서 `CorrectionPipeline`(`MediaPipeSkinMaskProvider`, `ClassicCorrector`를 받는다)을
+`AppRoot.init`에서 한 번 만들고 `EditModel` 생성 클로저로 넘긴다. 바뀌면 이 예시도 같은 변경에서 고친다.
 
 ## 라이트 모드 고정
 

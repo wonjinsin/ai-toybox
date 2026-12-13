@@ -1,6 +1,6 @@
 /// The one error that crosses areas. `code` is for tests and logs; screens map it to text.
 nonisolated struct AppError: Error, Sendable, Equatable {
-  enum Code: String, Sendable {
+  enum Code: String, CaseIterable, Sendable {
     case modelMissing, photoUnreadable, renderFailed, saveDenied, saveFailed
   }
 

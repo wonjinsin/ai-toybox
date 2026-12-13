@@ -32,7 +32,7 @@ paths:
 - 테스트만을 위해 앱 코드를 public으로 바꾸지 않는다. `@testable import SimpleCamera`를 쓴다.
 
 ```swift
-nonisolated actor RecordingSkinMaskProvider: SkinMaskProvider {
+actor RecordingSkinMaskProvider: SkinMaskProvider {
   private let mask: SkinMask?
   private(set) var requests = 0
 

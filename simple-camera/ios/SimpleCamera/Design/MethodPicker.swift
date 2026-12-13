@@ -1,0 +1,58 @@
+import CoreGraphics
+import SwiftUI
+
+/// The correction method row: one photo thumbnail per method, in `CorrectionMethod` order.
+struct MethodPicker: View {
+  let selected: CorrectionMethod
+  let thumbnail: (CorrectionMethod) -> CGImage
+  let onSelect: (CorrectionMethod) -> Void
+
+  /// DESIGN.md `components.method-thumb`.
+  private static let thumbSize: CGFloat = 56
+  /// Room for the selection ring, so the scroll view does not clip it.
+  private static let ringInset: CGFloat = 4
+
+  var body: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(alignment: .top, spacing: Spacing.methodGap) {
+        ForEach(CorrectionMethod.allCases, id: \.self) { method in
+          item(method)
+        }
+      }
+      .padding(.horizontal, Spacing.edge)
+      .padding(.vertical, Self.ringInset)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("보정 방식")
+  }
+
+  private func item(_ method: CorrectionMethod) -> some View {
+    let isSelected = method == selected
+    let shape = RoundedRectangle(cornerRadius: Radius.thumb, style: .continuous)
+    return Button {
+      onSelect(method)
+    } label: {
+      VStack(spacing: Spacing.labelGap) {
+        Image(decorative: thumbnail(method), scale: 1)
+          .resizable()
+          .scaledToFill()
+          .frame(width: Self.thumbSize, height: Self.thumbSize)
+          .clipShape(shape)
+          .overlay {
+            if isSelected {
+              RoundedRectangle(cornerRadius: Radius.thumb + Self.ringInset, style: .continuous)
+                .strokeBorder(Palette.accent.color, lineWidth: 2)
+                .padding(-Self.ringInset)
+            }
+          }
+        Text(method.title)
+          .font((isSelected ? TypeToken.captionStrong : TypeToken.caption).font)
+          .foregroundStyle((isSelected ? Palette.accent : Palette.label2).color)
+          .lineLimit(1)
+      }
+      .frame(width: Self.thumbSize)
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+}
