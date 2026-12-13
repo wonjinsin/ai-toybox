@@ -3,6 +3,10 @@ import MediaPipeTasksVision
 
 /// The two MediaPipe tasks a skin mask needs, created once from bundled model files.
 nonisolated final class MediaPipeTasks {
+  /// Faces past this count keep their eyes and lips inside the skin mask, so it covers
+  /// group photos rather than just selfies.
+  private static let maxFaces = 5
+
   let faceLandmarker: FaceLandmarker
   let imageSegmenter: ImageSegmenter
 
@@ -19,6 +23,7 @@ nonisolated final class MediaPipeTasks {
     var faceOptions = FaceLandmarkerOptions()
     faceOptions.baseOptions.modelAssetPath = faceModel
     faceOptions.runningMode = .image
+    faceOptions.numFaces = Self.maxFaces
     faceLandmarker = try FaceLandmarker(options: faceOptions)
 
     var segmentOptions = ImageSegmenterOptions()

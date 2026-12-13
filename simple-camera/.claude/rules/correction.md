@@ -44,11 +44,13 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
 
 ```swift
 // Correction/SkinMask/SkinMask.swift
-/// Per-pixel skin weight (0 = untouched, 1 = full correction), same size as its photo.
+/// Per-pixel skin weight (0 = untouched, 1 = full correction) covering the whole photo.
+/// It may be smaller than the photo; the corrector stretches it to the photo's size.
 nonisolated struct SkinMask: Sendable {
   let image: CGImage
 }
 
+// Correction/SkinMask/SkinMaskProvider.swift
 /// Finds skin in one still photo. Returns nil when the photo has no face.
 nonisolated protocol SkinMaskProvider: Sendable {
   func skinMask(for photo: CGImage) async throws -> SkinMask?
@@ -84,12 +86,15 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 판단 | 주인 |
 |---|---|
 | 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
-| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `MediaPipeSkinMaskProvider` |
+| MediaPipe 결과 → `SkinMask` 변환, 분석 크기(긴 변 1024), 가장자리 부드럽게 | `MediaPipeSkinMaskProvider` |
 | classic 값(스무딩 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
 | 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 밖 | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline` |
 
-- 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다.
+- 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
+  `MediaPipeTasksTests`가 모델의 label 이름과 맞는지 확인한다.
+- 마스크는 분석 크기로 만들고 사진 크기로 늘리는 일은 corrector가 한다. 사진마다 큰 마스크를
+  만들지 않기 위해서다.
 - classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
 
 ## MediaPipe와 Metal 구현

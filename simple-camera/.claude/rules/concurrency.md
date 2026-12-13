@@ -20,6 +20,8 @@ paths:
 - 규칙: 화면 모델, View, UserDefaults 저장소는 기본 격리(MainActor) 그대로 둔다.
 - 메인 밖에서 도는 타입은 선언에 `nonisolated`를 붙인다: `CorrectionPipeline`,
   `SkinMaskProvider` 구현, `ClassicCorrector`, 카메라 프레임 처리, 그 사이를 오가는 값.
+  바뀌는 상태를 가진 구현은 `actor`로 둔다(`MediaPipeSkinMaskProvider`는 처음 쓸 때 모델을
+  불러 담아 둔다). extension 안에 선언한 타입도 기본 MainActor이니 `nonisolated`를 붙인다.
 - 무거운 이미지 작업(MediaPipe, Metal, 큰 이미지 변환)은 `@concurrent` async 함수로 만들어
   어떤 호출자에서 불러도 메인 액터에서 돌지 않게 한다.
 - 예시: correction.md의 `CorrectionPipeline`(nonisolated 타입, `@concurrent func apply`)과
