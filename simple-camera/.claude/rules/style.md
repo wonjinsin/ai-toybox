@@ -32,8 +32,8 @@ paths:
 
 ## 포맷과 검사
 
-- Xcode에 들어 있는 swift-format(6.2.3 확인)을 기본 설정으로 쓴다. `.swift-format` 파일을 따로
-  두지 않는다. 기본값은 들여쓰기 2칸, 한 줄 100칸이다.
+- Xcode에 들어 있는 swift-format(Xcode 27.2의 6.4.4 확인)을 기본 설정으로 쓴다.
+  `.swift-format` 파일을 따로 두지 않는다. 기본값은 들여쓰기 2칸, 한 줄 100칸이다.
 - 검사: `xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests`.
 - 고치기는 이번 변경에서 손댄 파일에만 `xcrun swift-format format --in-place <파일>`로 한다.
   저장소 전체를 한 번에 다시 포맷하지 않는다.

@@ -84,5 +84,6 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 - 2026-12-13: 이 rules의 Swift 코드 블록을 그대로 뽑아 임시 패키지(Swift 6.2, 기본 격리
   MainActor)로 빌드했다. macOS에서 Swift Testing 3개 통과, 경고 0개. iOS 17 시뮬레이터 SDK
   타입 검사와 `swift-format lint --strict`도 통과했다. 보이지 않는 부분은 대역으로 채웠다.
-- MediaPipe, Metal, AVFoundation 코드는 컴파일하지 않았다. 앱 프로젝트가 아직 없다.
-- 빌드 설정 이름과 값은 Xcode 26.3의 Swift.xcspec에서 확인했다(concurrency.md).
+- 2026-12-13 Task 1: 앱 프로젝트를 Xcode 27.2(Swift 6.4.2)로 빌드했다. MediaPipe 1.4.0이 링크되고
+  두 모델을 불러오는 스모크 테스트가 시뮬레이터에서 통과했다. Metal, AVFoundation 코드는 아직 없다.
+- 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

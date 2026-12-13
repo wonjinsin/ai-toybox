@@ -1,0 +1,38 @@
+# SimpleCamera (iOS)
+
+피부 보정 방식을 골라 찍는 개인용 iOS 카메라 앱이다. 제품 사실은 `../PRODUCT.md`,
+화면 규칙은 `../DESIGN.md`, 코드 구조 규칙은 `../.claude/rules/architecture.md`에 있다.
+
+## 필요한 것
+
+- Xcode 27 이상(Swift 6.4). MediaPipe 1.3.0 이상의 바이너리가 Swift 6.4로 빌드돼 있어서
+  Xcode 26.x(Swift 6.2)로는 MediaPipe를 읽지 못한다. Xcode 27은 macOS Tahoe 26.6 이상에서 돈다.
+- Homebrew와 XcodeGen: `brew install xcodegen`
+
+## 처음 설치
+
+`simple-camera/ios/`에서 순서대로 실행한다.
+
+```sh
+./scripts/fetch-models.sh   # MediaPipe 모델 두 개를 받는다
+xcodegen generate           # project.yml로 SimpleCamera.xcodeproj를 만든다
+open SimpleCamera.xcodeproj
+```
+
+- 모델 파일(`SimpleCamera/Resources/Models/`)과 `SimpleCamera.xcodeproj`는 git에 넣지 않는다.
+- 내려받기 스크립트는 Hugging Face 커밋을 고정한 URL로 받고 SHA-256을 확인한다. 이미 받은
+  파일이 맞으면 다시 받지 않는다.
+- 모델 파일을 처음 받거나 소스 파일을 추가·삭제하면 `xcodegen generate`를 다시 실행한다.
+  생성 시점에 있던 파일만 프로젝트에 들어간다.
+
+## 테스트와 검사
+
+```sh
+xcodebuild test -scheme SimpleCamera \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
+```
+
+- 디자인 토큰 테스트는 `../DESIGN.md`를 Mac 디스크에서 직접 읽는다. 그래서 시뮬레이터에서만
+  통과하고 실기기에서는 실패한다.
+- 카메라, 실시간 보정, 30fps는 시뮬레이터로 확인할 수 없다. 실기기에서 확인한다.

@@ -5,7 +5,7 @@ paths:
 ---
 # Concurrency: 격리, 취소, 스레드
 
-## 빌드 설정 (Xcode 26.3 Swift.xcspec에서 확인)
+## 빌드 설정 (Xcode 27.2 Swift.xcspec에서 확인)
 
 | 설정 | 값 | 이유 |
 |---|---|---|

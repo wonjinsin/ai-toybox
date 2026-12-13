@@ -67,4 +67,6 @@ final class AppRoot {
 - 빌드 설정은 concurrency.md의 두 값을 프로젝트 수준에 둔다.
 - MediaPipe는 Swift Package `https://github.com/google-ai-edge/mediapipe`의
   `MediaPipeTasksVision`(1.3.0 이상). 받아지지 않으면 CocoaPods로 바꾸고 이 파일을 고친다.
+- MediaPipe 1.3.0 이상은 Swift 6.4로 빌드돼 Xcode 27 이상이 필요하다(26.x는 모듈을 못 읽는다).
+  x86_64 시뮬레이터 바이너리가 없어서 시뮬레이터 빌드에서 x86_64를 뺀다(`EXCLUDED_ARCHS`).
 - `Resources/Models/`의 모델 파일을 번들 리소스로 넣는다. 생성된 `.xcodeproj`는 git에 넣지 않는다.
