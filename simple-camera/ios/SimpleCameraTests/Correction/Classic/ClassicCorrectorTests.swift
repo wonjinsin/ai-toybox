@@ -8,6 +8,8 @@ struct ClassicCorrectorTests {
   private let untouchedTolerance = 1
   /// Smallest red-channel rise on mid-gray that counts as visibly whiter.
   private let brighterBy = 8
+  /// Variance ratio that counts as clearly more detail, well above run-to-run noise.
+  private let clearlyMoreDetail = 1.5
   private let width = 64
   private let height = 48
 
@@ -18,7 +20,8 @@ struct ClassicCorrectorTests {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
-      textureAmount: texture, whitening: whitening, sharpenAmount: sharpen)
+      detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
+      whiteningAmount: whitening, sharpenAmount: sharpen)
   }
 
   /// Sharpening is the one stage meant to reach outside skin, so it is off here.
@@ -26,7 +29,8 @@ struct ClassicCorrectorTests {
     let photo = try fixturePhoto("portrait")
     let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
     let skinOnly = recipe(
-      texture: ClassicRecipe.standard.textureAmount, whitening: ClassicRecipe.standard.whitening)
+      texture: ClassicRecipe.standard.textureAmount,
+      whitening: ClassicRecipe.standard.whiteningAmount)
 
     let result = try await ClassicCorrector(recipe: skinOnly).render(photo, mask: mask)
 
@@ -98,7 +102,7 @@ struct ClassicCorrectorTests {
     let smoothVariance = redVariance(try rgbaPixels(of: smooth), width: width, columns: skin)
     let texturedVariance = redVariance(
       try rgbaPixels(of: textured), width: width, columns: skin)
-    #expect(texturedVariance > smoothVariance * 1.5)
+    #expect(texturedVariance > smoothVariance * clearlyMoreDetail)
   }
 
   @Test func outsideSkinGetsSharper() async throws {
@@ -111,12 +115,14 @@ struct ClassicCorrectorTests {
     let outside = 2..<(width / 2 - 2)
     let before = redVariance(try rgbaPixels(of: photo), width: width, columns: outside)
     let after = redVariance(try rgbaPixels(of: result), width: width, columns: outside)
-    #expect(after > before * 1.5)
+    #expect(after > before * clearlyMoreDetail)
   }
 
-  @Test func sharpeningNeverReachesSkin() async throws {
+  /// Half weight stands in for the real mask's soft edge and low-confidence skin.
+  @Test(arguments: [1.0, 0.5])
+  func sharpeningNeverReachesSkin(skinWeight: CGFloat) async throws {
     let photo = try noisyImage(width: width, height: height)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
+    let mask = SkinMask(image: try halfMask(width: width, height: height, skin: skinWeight))
 
     let plain = try await ClassicCorrector(recipe: recipe()).render(photo, mask: mask)
     let sharpened = try await ClassicCorrector(recipe: recipe(sharpen: 1))
@@ -128,5 +134,35 @@ struct ClassicCorrectorTests {
     for index in plainPixels.indices where skin.contains((index / 4) % width) {
       #expect(sharpenedPixels[index] == plainPixels[index])
     }
+  }
+
+  /// Texture restores what smoothing took; where smoothing left the pixel alone (busy detail),
+  /// it must add nothing, or it turns into a sharpener on skin.
+  @Test func textureNeverAddsMoreDetailThanTheOriginal() async throws {
+    let photo = try noisyImage(width: width, height: height)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+    let noSmoothing = ClassicRecipe(
+      smoothingRadius: ClassicRecipe.standard.smoothingRadius, smoothingEpsilon: 1e-9,
+      detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, whiteningAmount: 0,
+      sharpenAmount: 0)
+
+    let result = try await ClassicCorrector(recipe: noSmoothing).render(photo, mask: mask)
+
+    let before = try rgbaPixels(of: photo)
+    let after = try rgbaPixels(of: result)
+    let largestChange =
+      before.indices
+      .map { abs(Int(after[$0]) - Int(before[$0])) }
+      .max() ?? 0
+    #expect(largestChange <= untouchedTolerance)
+  }
+
+  /// Texture and sharpening work on a few pixels in a 12 MP save but one in a small photo,
+  /// so they touch the same detail at every size.
+  @Test func fineDetailGrowsWithThePhoto() {
+    let fraction = ClassicRecipe.standard.detailRadius
+
+    #expect(ClassicCorrector.pixelRadius(fraction, width: 1080, height: 1620) == 1)
+    #expect(ClassicCorrector.pixelRadius(fraction, width: 3024, height: 4032) == 3)
   }
 }

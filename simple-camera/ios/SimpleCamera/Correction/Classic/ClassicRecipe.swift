@@ -6,14 +6,17 @@ nonisolated struct ClassicRecipe: Sendable {
   let smoothingRadius: Double
   /// Local luma variance at which smoothing is half strength. Busier detail is kept.
   let smoothingEpsilon: Float
-  /// Share of the fine (3×3) detail laid back over smoothed skin, so pores survive.
+  /// Radius of the fine detail texture and sharpening work on, as a fraction of the shorter
+  /// side, so pores are the same detail in a 2048 preview and a 12 MP save.
+  let detailRadius: Double
+  /// Share of the fine detail laid back over smoothed skin, so pores survive.
   let textureAmount: Float
   /// How far skin midtones are lifted toward white; black and white stay put.
-  let whitening: Float
+  let whiteningAmount: Float
   /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
   let sharpenAmount: Float
 
   static let standard = ClassicRecipe(
-    smoothingRadius: 0.01, smoothingEpsilon: 0.002, textureAmount: 0.35, whitening: 0.12,
-    sharpenAmount: 0.4)
+    smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
+    whiteningAmount: 0.12, sharpenAmount: 0.4)
 }

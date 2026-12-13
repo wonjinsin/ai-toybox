@@ -42,7 +42,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | `SimpleCamera/Shared/` | `AppError`, 로그 카테고리 | 제품 판단, 화면 문구 |
 | `SimpleCamera/Resources/Models/` | 내려받은 모델 파일(git 제외) | 손으로 만든 파일 |
 | `SimpleCameraTests/` | 위와 같은 폴더 구조, `Fixtures/` | 앱 코드 |
-| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 설치 순서 | 생성된 xcodeproj |
+| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트 classic 결과 만들기, 설치 순서 | 생성된 xcodeproj |
 
 ## 모든 변경에 적용되는 규칙
 

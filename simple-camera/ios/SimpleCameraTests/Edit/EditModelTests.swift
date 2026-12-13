@@ -183,12 +183,17 @@ struct EditModelTests {
     #expect(await provider.requestedSizes.last == CGSize(width: 2400, height: 1800))
   }
 
+  /// The screen copy is a different photo, so a save that corrected it would fail here.
   @Test func savedPhotoIsTheClassicResultOfTheOriginal() async throws {
-    let image = try noisyImage(width: 64, height: 48)
-    let mask = SkinMask(image: try halfMask(width: 64, height: 48))
+    let (width, height) = (64, 48)
+    let image = try noisyImage(width: width, height: height)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
     let saver = RecordingPhotoSaver()
     let model = makeModel(
-      saver: saver, photo: PickedPhoto(image: image, screenCopy: image, thumbnail: image),
+      saver: saver,
+      photo: PickedPhoto(
+        image: image, screenCopy: try solidImage(width: width, height: height),
+        thumbnail: image),
       provider: RecordingSkinMaskProvider(mask: mask))
 
     await model.save()

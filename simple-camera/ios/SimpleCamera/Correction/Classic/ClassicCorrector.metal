@@ -7,36 +7,60 @@ struct ClassicParams {
   uint height;
   int radius;
   float epsilon;
+  int detailRadius;
   float textureAmount;
-  float whitening;
+  float whiteningAmount;
   float sharpenAmount;
 };
 
 constant float3 kLumaWeights = float3(0.299, 0.587, 0.114);
 
-// Plain 3×3 mean around a pixel, clamped at the photo edge. The gap between a pixel and this
-// mean is the fine detail (pores, grain) that wider smoothing removes.
+// Plain box mean over `detailRadius` around a pixel, clamped at the photo edge. The gap
+// between a pixel and this mean is the fine detail (pores, grain) that wider smoothing removes.
 static float3 fineMean(device const uchar4 *photo, uint2 gid, constant ClassicParams &params) {
+  int r = params.detailRadius;
   float3 sum = 0;
-  for (int dy = -1; dy <= 1; ++dy) {
-    for (int dx = -1; dx <= 1; ++dx) {
+  for (int dy = -r; dy <= r; ++dy) {
+    for (int dx = -r; dx <= r; ++dx) {
       uint x = uint(clamp(int(gid.x) + dx, 0, int(params.width) - 1));
       uint y = uint(clamp(int(gid.y) + dy, 0, int(params.height) - 1));
       sum += float3(photo[y * params.width + x].rgb) / 255.0;
     }
   }
-  return sum / 9.0;
+  float side = float(2 * r + 1);
+  return sum / (side * side);
 }
 
-// Lays a share of the original fine detail back over the smoothed colour.
-static float3 addTexture(float3 smoothed, float3 rgb, float3 fine, float amount) {
-  return smoothed + amount * (rgb - fine);
+// Share of a pixel's own detail that mean-variance smoothing keeps: near 1 on busy detail
+// (edges, hair), near 0 on flat skin. `mean` is the local box mean of RGB and of luma squared.
+static float smoothingKeep(float4 mean, float epsilon) {
+  float meanLuma = dot(mean.rgb, kLumaWeights);
+  float variance = max(mean.a - meanLuma * meanLuma, 0.0);
+  return variance / (variance + epsilon);
+}
+
+// Moves a pixel toward its local mean by the share smoothing does not keep.
+static float3 smooth(float3 rgb, float3 mean, float keep) {
+  return mean + keep * (rgb - mean);
+}
+
+// Lays a share of the original fine detail back over the smoothed colour, in proportion to
+// how much smoothing took away (`removed`). Where smoothing left a pixel alone, nothing is
+// added, so texture never acts as a sharpener on busy skin.
+static float3 addTexture(float3 smoothed, float3 rgb, float3 fine, float removed, float amount) {
+  return smoothed + amount * removed * (rgb - fine);
 }
 
 // Lifts midtones toward white along a curve that keeps 0 and 1 where they are, so
 // whitening never clips highlights.
 static float3 whiten(float3 rgb, float amount) {
   return rgb + amount * rgb * (1.0 - rgb);
+}
+
+// Back to 8 bits. Premultiplied pixels must not exceed their alpha.
+static uchar4 premultipliedPixel(float3 rgb, uchar alpha) {
+  rgb = clamp(rgb, 0.0, float(alpha) / 255.0);
+  return uchar4(uchar3(round(rgb * 255.0)), alpha);
 }
 
 // Pass 1: horizontal box means of RGB and of luma squared, so pass 2 can get local variance.
@@ -65,8 +89,8 @@ kernel void smoothHorizontal(device const uchar4 *photo [[buffer(0)]],
 kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
                         device const float4 *rowMeans [[buffer(1)]],
                         device const uchar *mask [[buffer(2)]],
-                        constant ClassicParams &params [[buffer(3)]],
-                        device uchar4 *corrected [[buffer(4)]],
+                        device uchar4 *corrected [[buffer(3)]],
+                        constant ClassicParams &params [[buffer(4)]],
                         uint2 gid [[thread_position_in_grid]]) {
   if (gid.x >= params.width || gid.y >= params.height) {
     return;
@@ -84,44 +108,34 @@ kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
     sum += rowMeans[uint(y) * params.width + gid.x];
   }
   float4 mean = sum / float(hi - lo + 1);
-  float meanLuma = dot(mean.rgb, kLumaWeights);
-  float variance = max(mean.a - meanLuma * meanLuma, 0.0);
-  float keep = variance / (variance + params.epsilon);
+  float keep = smoothingKeep(mean, params.epsilon);
 
   uchar4 source = photo[index];
   float3 rgb = float3(source.rgb) / 255.0;
-  float3 smoothed = mean.rgb + keep * (rgb - mean.rgb);
-  float3 textured = addTexture(smoothed, rgb, fineMean(photo, gid, params), params.textureAmount);
-  float3 skin = whiten(textured, params.whitening);
-  float3 blended = mix(rgb, skin, float(weight) / 255.0);
-  // Premultiplied pixels must not exceed their alpha.
-  blended = clamp(blended, 0.0, float(source.a) / 255.0);
-  corrected[index] = uchar4(uchar3(round(blended * 255.0)), source.a);
+  float3 smoothed = smooth(rgb, mean.rgb, keep);
+  float3 textured =
+      addTexture(smoothed, rgb, fineMean(photo, gid, params), 1.0 - keep, params.textureAmount);
+  float3 skin = whiten(textured, params.whiteningAmount);
+  corrected[index] = premultipliedPixel(mix(rgb, skin, float(weight) / 255.0), source.a);
 }
 
-// Pass 3: unsharp mask for eyes, brows and hair, faded out where the mask says skin.
-// Neighbours come from the untouched photo, so every pixel sharpens against the same input.
-// Adding the sharpening change times (1 - weight) to the skin result equals
-// mix(sharpened, skin, weight), because the skin result is already mix(rgb, skin, weight).
+// Pass 3: unsharp mask for eyes, brows and hair, only where the mask is exactly 0 (the same
+// "outside skin" the skin pass copies through). Any skin weight at all, including the soft
+// mask edge, keeps the skin result. Neighbours come from the untouched photo.
 kernel void sharpenOutsideSkin(device const uchar4 *photo [[buffer(0)]],
                                device const uchar *mask [[buffer(1)]],
-                               constant ClassicParams &params [[buffer(2)]],
-                               device uchar4 *corrected [[buffer(3)]],
+                               device uchar4 *corrected [[buffer(2)]],
+                               constant ClassicParams &params [[buffer(3)]],
                                uint2 gid [[thread_position_in_grid]]) {
   if (gid.x >= params.width || gid.y >= params.height) {
     return;
   }
   uint index = gid.y * params.width + gid.x;
-  uchar weight = mask[index];
-  if (weight == 255 || params.sharpenAmount == 0) {
-    return;  // Full skin keeps the skin result untouched.
+  if (mask[index] != 0 || params.sharpenAmount == 0) {
+    return;
   }
   uchar4 source = photo[index];
   float3 rgb = float3(source.rgb) / 255.0;
-  float3 sharpenChange = params.sharpenAmount * (rgb - fineMean(photo, gid, params));
-  float3 skin = float3(corrected[index].rgb) / 255.0;
-  float3 blended = skin + (1.0 - float(weight) / 255.0) * sharpenChange;
-  // Premultiplied pixels must not exceed their alpha.
-  blended = clamp(blended, 0.0, float(source.a) / 255.0);
-  corrected[index] = uchar4(uchar3(round(blended * 255.0)), source.a);
+  float3 sharpened = rgb + params.sharpenAmount * (rgb - fineMean(photo, gid, params));
+  corrected[index] = premultipliedPixel(sharpened, source.a);
 }

@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 import Metal
 
-/// Runs the classic recipe on the GPU. Smoothing happens only where the skin mask is set.
+/// Runs the classic recipe on the GPU: smoothing, texture and whitening where the skin mask
+/// is set, sharpening only where it is 0.
 nonisolated final class ClassicCorrector: Sendable {
   private let recipe: ClassicRecipe
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
@@ -36,43 +37,22 @@ nonisolated final class ClassicCorrector: Sendable {
 
     var params = ClassicParams(
       width: UInt32(width), height: UInt32(height),
-      radius: Int32(max(1, (Double(min(width, height)) * recipe.smoothingRadius).rounded())),
-      epsilon: recipe.smoothingEpsilon, textureAmount: recipe.textureAmount,
-      whitening: recipe.whitening, sharpenAmount: recipe.sharpenAmount)
-    guard let commandBuffer = kernels.queue.makeCommandBuffer(),
-      let horizontal = commandBuffer.makeComputeCommandEncoder()
-    else {
+      radius: Int32(Self.pixelRadius(recipe.smoothingRadius, width: width, height: height)),
+      epsilon: recipe.smoothingEpsilon,
+      detailRadius: Int32(Self.pixelRadius(recipe.detailRadius, width: width, height: height)),
+      textureAmount: recipe.textureAmount,
+      whiteningAmount: recipe.whiteningAmount, sharpenAmount: recipe.sharpenAmount)
+    guard let commandBuffer = kernels.queue.makeCommandBuffer() else {
       throw AppError(.renderFailed)
     }
-    horizontal.setComputePipelineState(kernels.horizontal)
-    horizontal.setBuffer(photoBuffer, offset: 0, index: 0)
-    horizontal.setBuffer(rowMeans, offset: 0, index: 1)
-    horizontal.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 2)
-    Self.dispatch(kernels.horizontal, on: horizontal, width: width, height: height)
-    horizontal.endEncoding()
-
-    guard let skin = commandBuffer.makeComputeCommandEncoder() else {
-      throw AppError(.renderFailed)
-    }
-    skin.setComputePipelineState(kernels.skin)
-    skin.setBuffer(photoBuffer, offset: 0, index: 0)
-    skin.setBuffer(rowMeans, offset: 0, index: 1)
-    skin.setBuffer(maskBuffer, offset: 0, index: 2)
-    skin.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 3)
-    skin.setBuffer(correctedBuffer, offset: 0, index: 4)
-    Self.dispatch(kernels.skin, on: skin, width: width, height: height)
-    skin.endEncoding()
-
-    guard let sharpen = commandBuffer.makeComputeCommandEncoder() else {
-      throw AppError(.renderFailed)
-    }
-    sharpen.setComputePipelineState(kernels.sharpen)
-    sharpen.setBuffer(photoBuffer, offset: 0, index: 0)
-    sharpen.setBuffer(maskBuffer, offset: 0, index: 1)
-    sharpen.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 2)
-    sharpen.setBuffer(correctedBuffer, offset: 0, index: 3)
-    Self.dispatch(kernels.sharpen, on: sharpen, width: width, height: height)
-    sharpen.endEncoding()
+    let pass = PassEncoder(commandBuffer: commandBuffer, width: width, height: height)
+    try pass.run(kernels.horizontal, buffers: [photoBuffer, rowMeans], params: &params)
+    try pass.run(
+      kernels.correctSkin, buffers: [photoBuffer, rowMeans, maskBuffer, correctedBuffer],
+      params: &params)
+    try pass.run(
+      kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
+      params: &params)
 
     // The CGContext reads photoBuffer, so the result is copied back into it.
     guard let copyBack = commandBuffer.makeBlitCommandEncoder() else {
@@ -88,6 +68,11 @@ nonisolated final class ClassicCorrector: Sendable {
     let corrected = withExtendedLifetime(photoBuffer) { photoContext.makeImage() }
     guard let corrected else { throw AppError(.renderFailed) }
     return corrected
+  }
+
+  /// A recipe radius (a fraction of the shorter side) in pixels for this photo, at least 1.
+  static func pixelRadius(_ fraction: Double, width: Int, height: Int) -> Int {
+    max(1, Int((Double(min(width, height)) * fraction).rounded()))
   }
 
   /// Draws the photo as RGBA8 in its own RGB color space (so Display P3 survives),
@@ -125,19 +110,6 @@ nonisolated final class ClassicCorrector: Sendable {
     return true
   }
 
-  private static func dispatch(
-    _ pipeline: any MTLComputePipelineState, on encoder: any MTLComputeCommandEncoder,
-    width: Int, height: Int
-  ) {
-    let groupWidth = pipeline.threadExecutionWidth
-    let groupHeight = max(1, pipeline.maxTotalThreadsPerThreadgroup / groupWidth)
-    encoder.dispatchThreadgroups(
-      MTLSize(
-        width: (width + groupWidth - 1) / groupWidth,
-        height: (height + groupHeight - 1) / groupHeight, depth: 1),
-      threadsPerThreadgroup: MTLSize(width: groupWidth, height: groupHeight, depth: 1))
-  }
-
   private static func run(_ commandBuffer: any MTLCommandBuffer) async throws {
     let _: Void = try await withCheckedThrowingContinuation { continuation in
       commandBuffer.addCompletedHandler { finished in
@@ -159,8 +131,9 @@ extension ClassicCorrector {
     var height: UInt32
     var radius: Int32
     var epsilon: Float
+    var detailRadius: Int32
     var textureAmount: Float
-    var whitening: Float
+    var whiteningAmount: Float
     var sharpenAmount: Float
   }
 
@@ -169,8 +142,8 @@ extension ClassicCorrector {
     let device: any MTLDevice
     let queue: any MTLCommandQueue
     let horizontal: any MTLComputePipelineState
-    let skin: any MTLComputePipelineState
-    let sharpen: any MTLComputePipelineState
+    let correctSkin: any MTLComputePipelineState
+    let sharpenOutsideSkin: any MTLComputePipelineState
 
     init?() {
       guard let device = MTLCreateSystemDefaultDevice(),
@@ -180,14 +153,45 @@ extension ClassicCorrector {
         let skinFunction = library.makeFunction(name: "correctSkin"),
         let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
-        let skin = try? device.makeComputePipelineState(function: skinFunction),
-        let sharpen = try? device.makeComputePipelineState(function: sharpenFunction)
+        let correctSkin = try? device.makeComputePipelineState(function: skinFunction),
+        let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction)
       else { return nil }
       self.device = device
       self.queue = queue
       self.horizontal = horizontal
-      self.skin = skin
-      self.sharpen = sharpen
+      self.correctSkin = correctSkin
+      self.sharpenOutsideSkin = sharpenOutsideSkin
+    }
+  }
+
+  /// Encodes one compute pass over every pixel. Buffers bind from index 0 in order and the
+  /// params go right after them, matching every kernel in ClassicCorrector.metal.
+  nonisolated fileprivate struct PassEncoder {
+    let commandBuffer: any MTLCommandBuffer
+    let width: Int
+    let height: Int
+
+    func run(
+      _ pipeline: any MTLComputePipelineState, buffers: [any MTLBuffer],
+      params: inout ClassicParams
+    ) throws {
+      guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+        throw AppError(.renderFailed)
+      }
+      encoder.setComputePipelineState(pipeline)
+      for (index, buffer) in buffers.enumerated() {
+        encoder.setBuffer(buffer, offset: 0, index: index)
+      }
+      encoder.setBytes(
+        &params, length: MemoryLayout<ClassicParams>.stride, index: buffers.count)
+      let groupWidth = pipeline.threadExecutionWidth
+      let groupHeight = max(1, pipeline.maxTotalThreadsPerThreadgroup / groupWidth)
+      encoder.dispatchThreadgroups(
+        MTLSize(
+          width: (width + groupWidth - 1) / groupWidth,
+          height: (height + groupHeight - 1) / groupHeight, depth: 1),
+        threadsPerThreadgroup: MTLSize(width: groupWidth, height: groupHeight, depth: 1))
+      encoder.endEncoding()
     }
   }
 }

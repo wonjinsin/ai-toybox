@@ -1,8 +1,6 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import Testing
-import UniformTypeIdentifiers
 
 @testable import SimpleCamera
 
@@ -32,15 +30,7 @@ struct CompareSetExport {
         from: Data(contentsOf: originals.appending(path: name)))
       let corrected = try await pipeline.apply(.classic, to: photo)
       let target = output.appending(path: (name as NSString).deletingPathExtension + ".jpg")
-      try writeJPEG(corrected, to: target)
+      try jpegData(of: corrected, orientation: .up).write(to: target)
     }
-  }
-
-  private func writeJPEG(_ image: CGImage, to url: URL) throws {
-    let destination = try #require(
-      CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
-    let options = [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary
-    CGImageDestinationAddImage(destination, image, options)
-    #expect(CGImageDestinationFinalize(destination))
   }
 }

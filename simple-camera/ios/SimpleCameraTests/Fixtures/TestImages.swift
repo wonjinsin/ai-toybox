@@ -52,15 +52,16 @@ nonisolated func noisyImage(width: Int, height: Int) throws -> CGImage {
   }
 }
 
-/// A gray mask that is 0 on the left half and 255 on the right half.
-nonisolated func halfMask(width: Int, height: Int) throws -> CGImage {
+/// A gray mask that is 0 on the left half and `skin` (0...1, full skin by default) on the
+/// right half.
+nonisolated func halfMask(width: Int, height: Int, skin: CGFloat = 1) throws -> CGImage {
   let context = try #require(
     CGContext(
       data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
   context.setFillColor(gray: 0, alpha: 1)
   context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-  context.setFillColor(gray: 1, alpha: 1)
+  context.setFillColor(gray: skin, alpha: 1)
   let left = Double(width) / 2
   context.fill(CGRect(x: left, y: 0, width: Double(width) - left, height: Double(height)))
   return try #require(context.makeImage())
