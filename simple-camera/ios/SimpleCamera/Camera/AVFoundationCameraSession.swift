@@ -5,10 +5,6 @@ import AVFoundation
 nonisolated final class AVFoundationCameraSession: CameraSession,
   @unchecked Sendable  // `input` and `inFlightCapture` change only on `queue`; the rest is let.
 {
-  /// Longest side of a live snapshot: big enough for face detection, small enough to correct
-  /// every second.
-  static let snapshotPixelSize = 640
-
   /// The connection angle that turns the sensor's landscape picture upright in this
   /// portrait-only app.
   private static let portraitAngle: CGFloat = 90

@@ -8,6 +8,9 @@ nonisolated final class SnapshotMaker: NSObject, AVCaptureVideoDataOutputSampleB
 {
   /// One snapshot a second, as the plan asks for the camera's method thumbnails.
   static let interval = CMTime(value: 1, timescale: 1)
+  /// Longest side of a snapshot: big enough for face detection, small enough to correct every
+  /// second.
+  static let pixelSize = 640
 
   let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.snapshots")
   private let context = CIContext()
@@ -48,12 +51,12 @@ nonisolated final class SnapshotMaker: NSObject, AVCaptureVideoDataOutputSampleB
     continuation.yield(snapshot)
   }
 
-  /// The frame shrunk to `snapshotPixelSize` on its longest side. The connection already turned
+  /// The frame shrunk to `pixelSize` on its longest side. The connection already turned
   /// it upright and mirrored it like the preview.
   private func makeSnapshot(of pixelBuffer: CVPixelBuffer) -> CGImage? {
     let frame = CIImage(cvPixelBuffer: pixelBuffer)
     let longestSide = max(frame.extent.width, frame.extent.height)
-    let scale = min(1, Double(AVFoundationCameraSession.snapshotPixelSize) / longestSide)
+    let scale = min(1, Double(Self.pixelSize) / longestSide)
     let shrunk = frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
     return context.createCGImage(shrunk, from: shrunk.extent.integral)
   }

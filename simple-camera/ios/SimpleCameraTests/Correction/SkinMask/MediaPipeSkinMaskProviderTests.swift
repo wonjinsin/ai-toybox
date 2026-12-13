@@ -59,7 +59,7 @@ struct MediaPipeSkinMaskProviderTests {
   @Test func faceIsFoundAtLiveSnapshotSize() async throws {
     let snapshot = Thumbnail.make(
       from: try fixturePhoto("portrait"),
-      maxPixelSize: AVFoundationCameraSession.snapshotPixelSize)
+      maxPixelSize: SnapshotMaker.pixelSize)
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
 
     let mask = try #require(try await provider.skinMask(for: snapshot))

@@ -57,8 +57,10 @@ paths:
   상태(`cameraStatus`, `cameraPosition`)도 같은 큐 안에서 호출이 끝난 뒤 바꾼다.
 - 촬영(`capturePhoto()`)도 같은 순서 안에 넣어 촬영 도중 전환·정지가 끼어들지 않게 한다. 디코딩,
   3:4 자르기, 보정, 저장은 순서 밖에서 하므로 그동안 다음 세션 호출이 기다리지 않는다.
-- 사진 출력 델리게이트(`PhotoCaptureDelegate`)는 촬영 한 번마다 만들고, 세션이 끝날 때까지 잡아 둔다
-  (`inFlightCapture`, 세션 큐에서만 만진다). 결과는 continuation으로 넘긴다.
+- 사진 출력 델리게이트(`PhotoCaptureDelegate`)는 촬영 한 번마다 만들고, 그 촬영이 끝날 때까지 잡아 둔다
+  (`inFlightCapture`, 세션 큐에서만 만진다). 처리 콜백은 결과를 담아 두기만 하고, continuation은
+  요청의 마지막 콜백(`didFinishCaptureFor`)에서 한 번 재개한다. 사진이 오지 않고 끝나도 세션 순서가
+  멈추지 않는다(`PhotoCaptureDelegateTests`).
 - 방식 썸네일용 스냅샷은 `SnapshotMaker`가 자기 직렬 큐에서 만든다(1초 간격, 긴 변 640). 큐에서만
   만지는 상태라 `@unchecked Sendable`이다. `AsyncStream`은 `.bufferingNewest(1)`이라 모델이 렌더하는
   동안 들어온 스냅샷은 최신 하나만 남는다.

@@ -123,7 +123,7 @@ final class CameraModel {
 
   /// Turns each live snapshot into method thumbnails until the stream ends or the task is
   /// cancelled. Snapshots that arrive while one is rendering are dropped by the stream.
-  func showMethodThumbnails() async {
+  func renderMethodThumbnails() async {
     for await snapshot in cameraSession.snapshots() {
       await renderThumbnails(from: snapshot)
     }

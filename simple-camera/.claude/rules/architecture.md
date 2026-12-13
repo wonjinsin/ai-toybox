@@ -86,4 +86,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
   타입 검사와 `swift-format lint --strict`도 통과했다. 보이지 않는 부분은 대역으로 채웠다.
 - 2026-12-13 Task 1: 앱 프로젝트를 Xcode 27.2(Swift 6.4.2)로 빌드했다. MediaPipe 1.4.0이 링크되고
   두 모델을 불러오는 스모크 테스트가 시뮬레이터에서 통과했다. Metal, AVFoundation 코드는 아직 없다.
+- 2026-12-14 Task 5·6: AVFoundation 세션, 촬영, 스냅샷 코드가 생겼다. 시뮬레이터에는 카메라가 없어
+  `RecordingCameraSession` 대역 테스트와 화면 배치만 확인했다. 회전 90도, 전면 미러링, 미리보기와
+  저장 범위가 같은지는 실기기 확인 전이다(screens.md 카메라 절).
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

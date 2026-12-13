@@ -19,7 +19,7 @@ actor RecordingCameraSession: CameraSession {
   /// Every session call in the order it arrived.
   private(set) var calls: [Call] = []
   private var whileStarting: (@MainActor @Sendable () -> Void)?
-  private var whileCapturing: (@MainActor @Sendable () -> Void)?
+  private var whileCapturing: (@MainActor @Sendable () async -> Void)?
 
   init(
     grantsAccess: Bool = true, hasCamera: Bool = true, canSwitch: Bool = true,
@@ -62,7 +62,7 @@ actor RecordingCameraSession: CameraSession {
   }
 
   /// Runs `action` in the middle of the next capture, like a tap while the shutter fires.
-  func onNextCapture(_ action: @escaping @MainActor @Sendable () -> Void) {
+  func onNextCapture(_ action: @escaping @MainActor @Sendable () async -> Void) {
     whileCapturing = action
   }
 

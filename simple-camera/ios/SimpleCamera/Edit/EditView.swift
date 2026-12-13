@@ -9,8 +9,6 @@ struct EditView: View {
   @State private var showsSavedHUD = false
 
   private static let hudDuration: Duration = .seconds(1.5)
-  /// design/edit.html: the method row sits 56pt below the sheet top.
-  private static let methodRowTop: CGFloat = 52
 
   var body: some View {
     VStack(spacing: 0) {
@@ -102,7 +100,7 @@ struct EditView: View {
         thumbnail: { model.thumbnail(for: $0) },
         onSelect: model.select
       )
-      .padding(.top, Self.methodRowTop)
+      .padding(.top, MethodPicker.sheetTopPadding)
       Spacer(minLength: 0)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)

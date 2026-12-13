@@ -13,8 +13,8 @@ paths:
 ```swift
 // Shared/AppError.swift
 nonisolated struct AppError: Error, Sendable, Equatable {
-  enum Code: String, Sendable {
-    case modelMissing, photoUnreadable, renderFailed, saveDenied, saveFailed, captureFailed
+  enum Code: String, CaseIterable, Sendable {
+    case captureFailed, modelMissing, photoUnreadable, renderFailed, saveDenied, saveFailed
   }
 
   let code: Code
@@ -54,6 +54,8 @@ nonisolated struct AppError: Error, Sendable, Equatable {
   (`correction`, `camera`, `photos`, `ui`)를 둔다. `print`는 커밋하지 않는다.
 - 실패는 처리하는 곳(화면 모델)에서 한 번만 `error` 수준으로 남긴다. Correction, Photos,
   Camera 구현은 오류를 던질 뿐 로그를 쓰지 않는다.
+- 예외: 카메라 방식 썸네일은 1초마다 다시 렌더하므로 그 실패는 남기지 않는다(concurrency.md
+  "프레임마다 로그를 쓰지 않는다"). 같은 원인은 그 방식으로 촬영하면 오류 알림과 로그로 나온다.
 - 남기는 값: `code.rawValue`, `causeType`. 사용자 사진에서 나온 값과 경로는 남기지 않는다.
   보간 값이 사용자 정보일 수 있으면 `privacy: .private`를 붙인다.
 - 성능 측정은 로그가 아니라 `OSSignposter` 구간으로 한다(프레임 처리, 촬영 보정, 저장).

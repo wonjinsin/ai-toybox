@@ -9,7 +9,13 @@ nonisolated enum CapturedPhoto {
   /// Decodes off the main actor, applies the EXIF orientation, then crops the middle to 3:4.
   @concurrent
   static func uprightThreeByFour(from data: Data) async throws -> CGImage {
-    let upright = try PhotoDecoder.uprightImage(from: data)
+    let upright: CGImage
+    do {
+      upright = try PhotoDecoder.uprightImage(from: data)
+    } catch {
+      // The decoder speaks for picked photos; a capture that won't decode is a failed capture.
+      throw AppError(.captureFailed, causedBy: error)
+    }
     guard let cropped = upright.cropping(to: centeredThreeByFour(in: upright)) else {
       throw AppError(.captureFailed)
     }

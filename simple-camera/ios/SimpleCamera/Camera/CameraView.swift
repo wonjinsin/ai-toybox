@@ -2,7 +2,8 @@ import PhotosUI
 import SwiftUI
 
 /// Camera screen from design/camera.html: the 3:4 live preview on top and a white sheet holding
-/// the album, shutter and flip buttons. Without camera access the permission screen replaces it.
+/// the method row above the album, shutter and flip buttons. Without camera access the
+/// permission screen replaces it.
 struct CameraView: View {
   let model: CameraModel
 
@@ -68,7 +69,7 @@ struct CameraView: View {
       sheet
     }
     // Lives as long as the camera is on screen; the editor and permission screen end it.
-    .task { await model.showMethodThumbnails() }
+    .task { await model.renderMethodThumbnails() }
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
@@ -79,7 +80,7 @@ struct CameraView: View {
       MethodPicker(
         selected: model.selectedMethod, thumbnail: model.thumbnail(for:), onSelect: model.select
       )
-      .padding(.top, Size.methodRowTop)
+      .padding(.top, MethodPicker.sheetTopPadding)
       Spacer(minLength: 0)
       captureRow
     }
@@ -114,7 +115,6 @@ struct CameraView: View {
 
 /// Component sizes from DESIGN.md `components`, in points.
 private enum Size {
-  static let methodRowTop: CGFloat = 56
   static let captureRow: CGFloat = 92
   static let albumThumb: CGFloat = 48
   static let roundButton: CGFloat = 48

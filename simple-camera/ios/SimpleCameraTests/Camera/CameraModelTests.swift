@@ -20,10 +20,12 @@ struct CameraModelTests {
   private func makeModel(
     cameraSession: RecordingCameraSession = RecordingCameraSession(),
     provider: RecordingSkinMaskProvider = RecordingSkinMaskProvider(mask: nil),
-    saver: RecordingPhotoSaver = RecordingPhotoSaver()
+    saver: RecordingPhotoSaver = RecordingPhotoSaver(),
+    lastSavedPhotoStore otherStore: LastSavedPhotoStore? = nil
   ) -> CameraModel {
     let pipeline = CorrectionPipeline(
       skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))
+    let lastSavedPhotoStore = otherStore ?? lastSavedPhotoStore
     return CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore, cameraPositionStore: cameraPositionStore,
       cameraSession: cameraSession, methodStore: methodStore, pipeline: pipeline,
@@ -196,8 +198,16 @@ struct CameraModelTests {
 
   // MARK: Capture
 
-  @Test func offSavesTheCaptureWithoutLookingForFaces() async throws {
-    methodStore.save(.off)
+  @Test(arguments: [
+    // Off never looks for a face.
+    (method: CorrectionMethod.off, faceSearches: 0),
+    // Classic looks, finds none, and leaves the photo alone.
+    (method: .classic, faceSearches: 1),
+  ])
+  func captureWithoutCorrectionIsSavedAsTaken(
+    _ capture: (method: CorrectionMethod, faceSearches: Int)
+  ) async throws {
+    methodStore.save(capture.method)
     let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
     let provider = RecordingSkinMaskProvider(mask: nil)
     let saver = RecordingPhotoSaver()
@@ -209,22 +219,7 @@ struct CameraModelTests {
 
     let saved = try #require(await saver.savedPhotos.first)
     #expect(try rgbaPixels(of: saved) == rgbaPixels(of: PhotoDecoder.uprightImage(from: data)))
-    #expect(await provider.requests == 0)
-  }
-
-  @Test func classicWithoutAFaceSavesTheCaptureUncorrected() async throws {
-    let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
-    let provider = RecordingSkinMaskProvider(mask: nil)
-    let saver = RecordingPhotoSaver()
-    let model = makeModel(
-      cameraSession: RecordingCameraSession(photoData: data), provider: provider, saver: saver)
-    await model.startCamera()
-
-    await model.capture()
-
-    let saved = try #require(await saver.savedPhotos.first)
-    #expect(try rgbaPixels(of: saved) == rgbaPixels(of: PhotoDecoder.uprightImage(from: data)))
-    #expect(await provider.requests == 1)
+    #expect(await provider.requests == capture.faceSearches)
   }
 
   @Test func classicSavesTheCorrectedCapture() async throws {
@@ -304,6 +299,55 @@ struct CameraModelTests {
     #expect(model.albumThumbnail == nil)
   }
 
+  @Test func failedCorrectionShowsRenderFailed() async throws {
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data),
+      provider: RecordingSkinMaskProvider(mask: nil, failingWith: CocoaError(.featureUnsupported)),
+      saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(model.failure?.code == .renderFailed)
+    #expect(await saver.savedPhotos.isEmpty)
+  }
+
+  @Test func albumButtonCopyFailingStillKeepsTheSavedPhoto() async throws {
+    // A file where the store expects a folder makes every album-button copy fail.
+    let blocker = FileManager.default.temporaryDirectory
+      .appendingPathComponent("CameraModelTests-blocker-\(UUID().uuidString)")
+    try Data().write(to: blocker)
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data), saver: saver,
+      lastSavedPhotoStore: LastSavedPhotoStore(directory: blocker))
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(await saver.savedPhotos.count == 1)
+    #expect(model.failure == nil)
+  }
+
+  // If a second tap got through, it would wait on the capture it interrupted and hang.
+  @Test(.timeLimit(.minutes(1)))
+  func secondShutterTapDuringACaptureIsIgnored() async throws {
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let session = RecordingCameraSession(photoData: data)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(cameraSession: session, saver: saver)
+    await model.startCamera()
+    await session.onNextCapture { await model.capture() }
+
+    await model.capture()
+
+    #expect(await session.captures == 1)
+    #expect(await saver.savedPhotos.count == 1)
+  }
+
   @Test func flipTappedDuringACaptureRunsAfterIt() async throws {
     let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
     let session = RecordingCameraSession(photoData: data)
@@ -348,7 +392,7 @@ struct CameraModelTests {
       cameraSession: RecordingCameraSession(snapshots: [snapshot]), provider: provider)
     #expect(model.thumbnail(for: .classic) == nil)
 
-    await model.showMethodThumbnails()
+    await model.renderMethodThumbnails()
 
     let plain = try #require(model.thumbnail(for: .off))
     let classic = try #require(model.thumbnail(for: .classic))
@@ -363,7 +407,7 @@ struct CameraModelTests {
       cameraSession: RecordingCameraSession(snapshots: [snapshot]),
       provider: RecordingSkinMaskProvider(mask: nil, failingWith: AppError(.modelMissing)))
 
-    await model.showMethodThumbnails()
+    await model.renderMethodThumbnails()
 
     let plain = try #require(model.thumbnail(for: .off))
     let classic = try #require(model.thumbnail(for: .classic))
