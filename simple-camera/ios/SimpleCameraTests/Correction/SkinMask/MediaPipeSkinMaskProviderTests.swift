@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import MediaPipeTasksVision
 import Testing
@@ -68,6 +69,38 @@ struct MediaPipeSkinMaskProviderTests {
     #expect(try maskValue(mask.image, x: x, y: y) >= skinWeight)
   }
 
+  /// The live preview sends camera frames through MediaPipe's live-stream mode.
+  @Test(.timeLimit(.minutes(1)))
+  func liveFrameOfAPortraitGetsASkinMask() async throws {
+    let frame = try bgraPixelBuffer(of: try fixturePhoto("portrait"))
+
+    let answer = try await liveAnswer(for: frame)
+
+    let mask = try #require(answer)
+    let (x, y) = Portrait.skin[1]
+    #expect(try maskValue(mask.image, x: x, y: y) >= skinWeight)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func liveFrameWithoutAFaceHasNoMask() async throws {
+    let frame = try bgraPixelBuffer(of: try fixturePhoto("cafe"))
+
+    let answer = try await liveAnswer(for: frame)
+
+    #expect(answer == nil)
+  }
+
+  /// Sends one frame and waits for the provider's answer: the mask, or `nil` for no face.
+  private func liveAnswer(for frame: CVPixelBuffer) async throws -> SkinMask? {
+    let (answers, continuation) = AsyncStream.makeStream(of: SkinMask?.self)
+    let provider = MediaPipeLiveSkinMaskProvider(bundle: .main)
+
+    try provider.send(frame, timestampInMilliseconds: 0) { continuation.yield($0) }
+
+    var iterator = answers.makeAsyncIterator()
+    return try #require(await iterator.next())
+  }
+
   /// Exactly zero, not merely small: the corrector skips weight-0 pixels and keeps them exact.
   @Test func portraitBackgroundIsLeftCompletelyAlone() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
@@ -109,6 +142,15 @@ struct MediaPipeSkinMaskProviderTests {
 
     await #expect(throws: AppError(.modelMissing)) {
       try await provider.skinMask(for: photo)
+    }
+  }
+
+  @Test func liveModeWithoutModelsThrowsModelMissing() throws {
+    let frame = try bgraPixelBuffer(of: try fixturePhoto("cafe"))
+    let provider = MediaPipeLiveSkinMaskProvider(bundle: Bundle(for: TestBundleToken.self))
+
+    #expect(throws: AppError(.modelMissing)) {
+      try provider.send(frame, timestampInMilliseconds: 0) { _ in }
     }
   }
 }

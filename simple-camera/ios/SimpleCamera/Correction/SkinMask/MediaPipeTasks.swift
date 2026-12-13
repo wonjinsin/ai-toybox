@@ -10,9 +10,29 @@ nonisolated final class MediaPipeTasks {
   let faceLandmarker: FaceLandmarker
   let imageSegmenter: ImageSegmenter
 
-  /// Throws `AppError(.modelMissing)` when a model file is absent, e.g. before
-  /// `scripts/fetch-models.sh` has run.
-  init(bundle: Bundle) throws {
+  /// Image mode, for still photos. Throws `AppError(.modelMissing)` when a model file is
+  /// absent, e.g. before `scripts/fetch-models.sh` has run.
+  convenience init(bundle: Bundle) throws {
+    try self.init(bundle: bundle, runningMode: .image, faceResults: nil, segmentResults: nil)
+  }
+
+  /// Live-stream mode, for camera frames. Answers come back through the two handlers on
+  /// MediaPipe's own background queues. Throws like `init(bundle:)`.
+  convenience init(
+    bundle: Bundle, faceResults: @escaping FaceLandmarkerOptions.LiveStreamResultHandler,
+    segmentResults: @escaping ImageSegmenterOptions.LiveStreamResultHandler
+  ) throws {
+    try self.init(
+      bundle: bundle, runningMode: .liveStream, faceResults: faceResults,
+      segmentResults: segmentResults)
+  }
+
+  /// The handlers are `nil` exactly when `runningMode` is not `.liveStream`.
+  private init(
+    bundle: Bundle, runningMode: VisionRunningMode,
+    faceResults: FaceLandmarkerOptions.LiveStreamResultHandler?,
+    segmentResults: ImageSegmenterOptions.LiveStreamResultHandler?
+  ) throws {
     guard
       let faceModel = bundle.path(forResource: "face_landmarker", ofType: "task"),
       let segmentModel = bundle.path(forResource: "selfie_multiclass_256x256", ofType: "tflite")
@@ -22,13 +42,15 @@ nonisolated final class MediaPipeTasks {
 
     var faceOptions = FaceLandmarkerOptions()
     faceOptions.baseOptions.modelAssetPath = faceModel
-    faceOptions.runningMode = .image
+    faceOptions.runningMode = runningMode
     faceOptions.numFaces = Self.maxFaces
+    faceOptions.liveStreamResultHandler = faceResults
     faceLandmarker = try FaceLandmarker(options: faceOptions)
 
     var segmentOptions = ImageSegmenterOptions()
     segmentOptions.baseOptions.modelAssetPath = segmentModel
-    segmentOptions.runningMode = .image
+    segmentOptions.runningMode = runningMode
+    segmentOptions.liveStreamResultHandler = segmentResults
     imageSegmenter = try ImageSegmenter(options: segmentOptions)
   }
 }
