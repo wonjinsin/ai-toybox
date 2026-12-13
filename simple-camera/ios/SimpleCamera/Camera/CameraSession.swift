@@ -1,4 +1,5 @@
-import AVFoundation
+import CoreGraphics
+import Foundation
 
 /// Camera access and the live capture session. A protocol so the camera screen's model can be
 /// tested without camera hardware.
@@ -17,6 +18,8 @@ nonisolated protocol CameraSession: Sendable {
   /// Small upright copies of the live picture, about one a second, for the method thumbnails.
   /// Each call starts a new stream; the newest snapshot replaces one not yet taken.
   func snapshots() -> AsyncStream<CGImage>
-  /// Points a preview layer at the session.
-  @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer)
+  /// Sends every live frame, plain and as shown, to the preview.
+  func connect(_ preview: PreviewFrames)
+  /// Corrects the live preview with `method` from the next frame on.
+  func correctPreview(with method: CorrectionMethod)
 }

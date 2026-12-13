@@ -1,0 +1,35 @@
+import AVFoundation
+
+/// The video output's one delegate. Every frame goes through the live corrector to the preview,
+/// and about one a second becomes a method-thumbnail snapshot. One output feeds both, so the
+/// session doesn't pay for a second video output.
+nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
+  @unchecked Sendable  // `preview` is touched only on `queue`; the rest is let.
+{
+  /// Serial, as the video output requires, so frames arrive in order.
+  let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.frames")
+  let snapshotMaker: SnapshotMaker
+  private let liveCorrector: LiveCorrector
+  /// Where frames are shown. `nil` until the preview view connects.
+  private var preview: PreviewFrames?
+
+  init(liveCorrector: LiveCorrector) {
+    self.liveCorrector = liveCorrector
+    snapshotMaker = SnapshotMaker(queue: queue)
+  }
+
+  func connect(_ preview: PreviewFrames) {
+    queue.async { self.preview = preview }
+  }
+
+  func captureOutput(
+    _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
+    from connection: AVCaptureConnection
+  ) {
+    guard let frame = sampleBuffer.imageBuffer else { return }
+    let time = sampleBuffer.presentationTimeStamp
+    snapshotMaker.take(frame, at: time)
+    guard let preview else { return }
+    preview.store(.init(original: frame, shown: liveCorrector.correct(frame, at: time)))
+  }
+}

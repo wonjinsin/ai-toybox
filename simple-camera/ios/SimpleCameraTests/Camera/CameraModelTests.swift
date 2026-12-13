@@ -383,6 +383,47 @@ struct CameraModelTests {
     #expect(model.selectedMethod == .off)
   }
 
+  // MARK: Live preview
+
+  @Test func rememberedMethodCorrectsThePreviewFromTheStart() {
+    methodStore.save(.off)
+    let session = RecordingCameraSession()
+
+    _ = makeModel(cameraSession: session)
+
+    #expect(session.previewMethods == [.off])
+  }
+
+  @Test func methodChosenOnTheCameraCorrectsThePreview() {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+
+    model.select(.off)
+
+    #expect(session.previewMethods.last == .off)
+  }
+
+  @Test func closingTheEditorCorrectsThePreviewWithItsMethod() async throws {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+    await model.openPhoto(try jpegData(of: solidImage(width: 30, height: 40), orientation: .up))
+    model.editModel?.select(.off)
+
+    model.closeEditor()
+
+    #expect(session.previewMethods.last == .off)
+  }
+
+  @Test func holdingCompareShowsTheOriginalUntilReleased() {
+    let model = makeModel()
+
+    model.beginComparing()
+    #expect(model.isComparing)
+
+    model.endComparing()
+    #expect(!model.isComparing)
+  }
+
   // MARK: Method thumbnails
 
   @Test func liveSnapshotsBecomeMethodThumbnails() async throws {

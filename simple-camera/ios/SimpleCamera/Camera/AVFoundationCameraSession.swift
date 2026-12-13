@@ -13,15 +13,23 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
   private let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.session")
   private let photoOutput = AVCapturePhotoOutput()
   private let videoOutput = AVCaptureVideoDataOutput()
-  private let snapshotMaker = SnapshotMaker()
+  private let frameRouter: VideoFrameRouter
+  private let liveCorrector: LiveCorrector
   /// The camera in the session, touched only on `queue`. `nil` until the first camera is added.
   private var input: AVCaptureDeviceInput?
   /// Kept alive until its photo arrives, because the photo output does not own it. `nil` when
   /// no capture is running.
   private var inFlightCapture: PhotoCaptureDelegate?
 
-  init() {
-    videoOutput.setSampleBufferDelegate(snapshotMaker, queue: snapshotMaker.queue)
+  init(liveCorrector: LiveCorrector) {
+    self.liveCorrector = liveCorrector
+    frameRouter = VideoFrameRouter(liveCorrector: liveCorrector)
+    // The live corrector's Metal passes read BGRA; late frames are dropped, not queued.
+    videoOutput.videoSettings = [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+    ]
+    videoOutput.alwaysDiscardsLateVideoFrames = true
+    videoOutput.setSampleBufferDelegate(frameRouter, queue: frameRouter.queue)
   }
 
   func requestAccess() async -> Bool {
@@ -49,7 +57,7 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
   }
 
   func snapshots() -> AsyncStream<CGImage> {
-    snapshotMaker.snapshots()
+    frameRouter.snapshotMaker.snapshots()
   }
 
   func capturePhoto() async throws -> Data {
@@ -69,10 +77,12 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     }
   }
 
-  /// Attaching a preview layer on the main thread is the documented pattern; it only reads the
-  /// constant `session`, not the queue's state.
-  @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer) {
-    preview.session = session
+  func connect(_ preview: PreviewFrames) {
+    frameRouter.connect(preview)
+  }
+
+  func correctPreview(with method: CorrectionMethod) {
+    liveCorrector.select(method)
   }
 
   /// Puts the camera at `position` into the session. Runs on `queue`.
@@ -97,6 +107,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     input = newInput
     addOutputsOnce()
     orientOutputs(for: position)
+    // The other camera sees skin somewhere else.
+    liveCorrector.forgetMask()
     return true
   }
 
@@ -108,8 +120,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     }
   }
 
-  /// Upright, and mirrored for the front camera as the preview layer shows it, so the saved
-  /// photo and the snapshots match the screen. Connections are new after every camera change.
+  /// Upright, and mirrored for the front camera like a mirror, so the preview, the snapshots
+  /// and the saved photo all match. Connections are new after every camera change.
   private func orientOutputs(for position: CameraPosition) {
     for output in [photoOutput, videoOutput] as [AVCaptureOutput] {
       guard let connection = output.connection(with: .video) else { continue }

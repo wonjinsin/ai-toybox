@@ -59,13 +59,30 @@ struct CameraView: View {
         .overlay {
           // Without a running camera, as on the simulator, the empty frame stays.
           if model.cameraStatus == .running {
-            CameraPreview(connect: model.connectPreview)
+            LivePreview(showsOriginal: model.isComparing, connect: model.connectPreview)
+          }
+        }
+        .clipped()
+        .overlay(alignment: .top) {
+          if model.isComparing {
+            OriginalBadge()
+              .padding(.top, Size.badgeTop)
           }
         }
         // The frame takes its full 3:4 height first; the sheet gets what is left.
         .layoutPriority(1)
         .accessibilityElement()
-        .accessibilityLabel("카메라 미리보기")
+        .accessibilityLabel(model.isComparing ? "원본 미리보기" : "카메라 미리보기")
+        .overlay(alignment: .bottomTrailing) {
+          // Nothing to compare until the camera shows a picture.
+          if model.cameraStatus == .running {
+            CompareButton(isPressed: model.isComparing) { pressing in
+              if pressing { model.beginComparing() } else { model.endComparing() }
+            }
+            .padding(.trailing, Spacing.edge)
+            .padding(.bottom, Spacing.md)
+          }
+        }
       sheet
     }
     // Lives as long as the camera is on screen; the editor and permission screen end it.
@@ -115,6 +132,8 @@ struct CameraView: View {
 
 /// Component sizes from DESIGN.md `components`, in points.
 private enum Size {
+  /// design/camera-compare.html: the badge sits below the status bar, over the photo.
+  static let badgeTop: CGFloat = 61
   static let captureRow: CGFloat = 92
   static let albumThumb: CGFloat = 48
   static let roundButton: CGFloat = 48

@@ -1,4 +1,6 @@
-import AVFoundation
+import CoreGraphics
+import Foundation
+import os
 
 @testable import SimpleCamera
 
@@ -20,6 +22,7 @@ actor RecordingCameraSession: CameraSession {
   private(set) var calls: [Call] = []
   private var whileStarting: (@MainActor @Sendable () -> Void)?
   private var whileCapturing: (@MainActor @Sendable () async -> Void)?
+  private let previewMethodLog = OSAllocatedUnfairLock(initialState: [CorrectionMethod]())
 
   init(
     grantsAccess: Bool = true, hasCamera: Bool = true, canSwitch: Bool = true,
@@ -46,6 +49,9 @@ actor RecordingCameraSession: CameraSession {
       return position
     }
   }
+
+  /// Every method the preview was told to correct with, in order.
+  nonisolated var previewMethods: [CorrectionMethod] { previewMethodLog.withLock { $0 } }
 
   var stops: Int { calls.count { $0 == .stop } }
   var captures: Int { calls.count { $0 == .capture } }
@@ -106,5 +112,9 @@ actor RecordingCameraSession: CameraSession {
     }
   }
 
-  nonisolated func connect(_ preview: AVCaptureVideoPreviewLayer) {}
+  nonisolated func connect(_ preview: PreviewFrames) {}
+
+  nonisolated func correctPreview(with method: CorrectionMethod) {
+    previewMethodLog.withLock { $0.append(method) }
+  }
 }

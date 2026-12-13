@@ -1,4 +1,3 @@
-import AVFoundation
 import CoreGraphics
 import Foundation
 import Observation
@@ -27,6 +26,8 @@ final class CameraModel {
   private(set) var selectedMethod: CorrectionMethod
   /// True from the shutter tap until the photo is saved or fails; further taps are ignored.
   private(set) var isCapturing = false
+  /// True while compare is held: the preview shows the uncorrected picture.
+  private(set) var isComparing = false
 
   private let lastSavedPhotoStore: LastSavedPhotoStore
   private let cameraPositionStore: CameraPositionStore
@@ -56,6 +57,7 @@ final class CameraModel {
     albumThumbnail = lastSavedPhotoStore.load()
     cameraPosition = cameraPositionStore.load()
     selectedMethod = methodStore.load()
+    cameraSession.correctPreview(with: selectedMethod)
   }
 
   /// Asks for access the first time, then starts the remembered camera.
@@ -74,8 +76,8 @@ final class CameraModel {
     }.value
   }
 
-  /// Points the preview layer at the camera session.
-  func connectPreview(_ preview: AVCaptureVideoPreviewLayer) {
+  /// Sends the live picture to the preview view.
+  func connectPreview(_ preview: PreviewFrames) {
     cameraSession.connect(preview)
   }
 
@@ -114,6 +116,15 @@ final class CameraModel {
   func select(_ method: CorrectionMethod) {
     selectedMethod = method
     methodStore.save(method)
+    cameraSession.correctPreview(with: method)
+  }
+
+  func beginComparing() {
+    isComparing = true
+  }
+
+  func endComparing() {
+    isComparing = false
   }
 
   /// `nil` until the first live snapshot arrives; the row then shows an empty thumbnail.
@@ -197,6 +208,7 @@ final class CameraModel {
     albumThumbnail = lastSavedPhotoStore.load()
     // The editor may have changed the remembered method.
     selectedMethod = methodStore.load()
+    cameraSession.correctPreview(with: selectedMethod)
   }
 
   func dismissFailure() {

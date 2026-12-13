@@ -1,18 +1,18 @@
-import AVFoundation
 import CoreImage
+import CoreMedia
 
 /// Turns live video frames into small snapshots, at most one per `interval`, for the method
 /// thumbnails. Frames arrive on `queue`, and all of this object's state lives there.
-nonisolated final class SnapshotMaker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
-  @unchecked Sendable  // Mutable state is touched only on `queue`.
-{
+nonisolated final class SnapshotMaker: @unchecked Sendable {  // State is touched only on `queue`.
+
   /// One snapshot a second, as the plan asks for the camera's method thumbnails.
   static let interval = CMTime(value: 1, timescale: 1)
   /// Longest side of a snapshot: big enough for face detection, small enough to correct every
   /// second.
   static let pixelSize = 640
 
-  let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.snapshots")
+  /// The camera's frame queue, shared with `VideoFrameRouter`.
+  private let queue: DispatchQueue
   private let context = CIContext()
   /// The stream being fed. `nil` while nobody is watching, so frames are skipped cheaply.
   private var continuation: AsyncStream<CGImage>.Continuation?
@@ -20,6 +20,10 @@ nonisolated final class SnapshotMaker: NSObject, AVCaptureVideoDataOutputSampleB
   private var streamID = 0
   /// When the last snapshot was taken. `nil` before the first one of a stream.
   private var lastSnapshotTime: CMTime?
+
+  init(queue: DispatchQueue) {
+    self.queue = queue
+  }
 
   func snapshots() -> AsyncStream<CGImage> {
     AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
@@ -38,15 +42,11 @@ nonisolated final class SnapshotMaker: NSObject, AVCaptureVideoDataOutputSampleB
     }
   }
 
-  func captureOutput(
-    _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
-    from connection: AVCaptureConnection
-  ) {
+  /// Takes a snapshot of `pixelBuffer` if one is due. Runs on `queue`.
+  func take(_ pixelBuffer: CVPixelBuffer, at time: CMTime) {
     guard let continuation else { return }
-    let time = sampleBuffer.presentationTimeStamp
     if let lastSnapshotTime, time - lastSnapshotTime < Self.interval { return }
-    guard let pixelBuffer = sampleBuffer.imageBuffer, let snapshot = makeSnapshot(of: pixelBuffer)
-    else { return }
+    guard let snapshot = makeSnapshot(of: pixelBuffer) else { return }
     lastSnapshotTime = time
     continuation.yield(snapshot)
   }

@@ -14,7 +14,10 @@ final class AppRoot {
     cameraModel = CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore,
       cameraPositionStore: CameraPositionStore(defaults: .standard),
-      cameraSession: AVFoundationCameraSession(), methodStore: methodStore, pipeline: pipeline,
+      cameraSession: AVFoundationCameraSession(
+        liveCorrector: LiveCorrector(
+          skinMaskProvider: MediaPipeLiveSkinMaskProvider(bundle: .main), recipe: .standard)),
+      methodStore: methodStore, pipeline: pipeline,
       photoSaver: photoSaver
     ) { photo in
       EditModel(
