@@ -6,7 +6,8 @@ options:
 packages:
   MediaPipe:
     url: https://github.com/google-ai-edge/mediapipe
-    from: 1.3.0
+    # Binaries are tied to the Swift that built them; bump only together with Xcode.
+    exactVersion: 1.4.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
