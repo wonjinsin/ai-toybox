@@ -24,10 +24,16 @@ final class CameraModel {
   private(set) var failure: AppError?
   private(set) var cameraStatus: CameraStatus = .idle
   private(set) var cameraPosition: CameraPosition
+  private(set) var selectedMethod: CorrectionMethod
+  /// True from the shutter tap until the photo is saved or fails; further taps are ignored.
+  private(set) var isCapturing = false
 
   private let lastSavedPhotoStore: LastSavedPhotoStore
   private let cameraPositionStore: CameraPositionStore
   private let cameraSession: any CameraSession
+  private let methodStore: MethodStore
+  private let pipeline: CorrectionPipeline
+  private let photoSaver: any PhotoSaver
   private let makeEditModel: (PickedPhoto) -> EditModel
   /// The latest session call. Each one waits for the one before, so the session sees them in
   /// the order the screen asked. `nil` until the first call is queued.
@@ -35,14 +41,19 @@ final class CameraModel {
 
   init(
     lastSavedPhotoStore: LastSavedPhotoStore, cameraPositionStore: CameraPositionStore,
-    cameraSession: any CameraSession, makeEditModel: @escaping (PickedPhoto) -> EditModel
+    cameraSession: any CameraSession, methodStore: MethodStore, pipeline: CorrectionPipeline,
+    photoSaver: any PhotoSaver, makeEditModel: @escaping (PickedPhoto) -> EditModel
   ) {
     self.lastSavedPhotoStore = lastSavedPhotoStore
     self.cameraPositionStore = cameraPositionStore
     self.cameraSession = cameraSession
+    self.methodStore = methodStore
+    self.pipeline = pipeline
+    self.photoSaver = photoSaver
     self.makeEditModel = makeEditModel
     albumThumbnail = lastSavedPhotoStore.load()
     cameraPosition = cameraPositionStore.load()
+    selectedMethod = methodStore.load()
   }
 
   /// Asks for access the first time, then starts the remembered camera.
@@ -98,6 +109,55 @@ final class CameraModel {
     }
   }
 
+  func select(_ method: CorrectionMethod) {
+    selectedMethod = method
+    methodStore.save(method)
+  }
+
+  /// Takes a photo, corrects the full-size 3:4 capture with the chosen method and saves it.
+  func capture() async {
+    guard cameraStatus == .running, !isCapturing else { return }
+    isCapturing = true
+    defer { isCapturing = false }
+    let method = selectedMethod
+    let photo: CGImage
+    do {
+      photo = try await takePhoto()
+    } catch {
+      let failure = error as? AppError ?? AppError(.captureFailed, causedBy: error)
+      Log.camera.error("capture failed: \(failure.code.rawValue, privacy: .public)")
+      self.failure = failure
+      return
+    }
+    let corrected: CGImage
+    do {
+      corrected = try await pipeline.apply(method, to: photo)
+    } catch is CancellationError {
+      return
+    } catch {
+      let failure = error as? AppError ?? AppError(.renderFailed, causedBy: error)
+      Log.correction.error("render for capture failed: \(failure.code.rawValue, privacy: .public)")
+      self.failure = failure
+      return
+    }
+    do {
+      try await photoSaver.save(corrected)
+    } catch {
+      let failure = error as? AppError ?? AppError(.saveFailed, causedBy: error)
+      Log.photos.error("save failed: \(failure.code.rawValue, privacy: .public)")
+      self.failure = failure
+      return
+    }
+    do {
+      try await lastSavedPhotoStore.save(corrected)
+    } catch {
+      // The photo is in the library; only the album button preview is stale.
+      let causeType = String(describing: type(of: error))
+      Log.photos.error("last saved copy failed: \(causeType, privacy: .public)")
+    }
+    albumThumbnail = lastSavedPhotoStore.load()
+  }
+
   /// Lets tests await queued session calls without sleeping.
   func waitForSession() async {
     await sessionTask?.value
@@ -120,21 +180,36 @@ final class CameraModel {
   func closeEditor() {
     editModel = nil
     albumThumbnail = lastSavedPhotoStore.load()
+    // The editor may have changed the remembered method.
+    selectedMethod = methodStore.load()
   }
 
   func dismissFailure() {
     failure = nil
   }
 
+  /// Captures in the session queue, so a flip or stop can't land in the middle of it. Decoding
+  /// and cropping run after, outside the queue.
+  private func takePhoto() async throws -> CGImage {
+    let data = try await enqueueSessionCall { [cameraSession] () -> Result<Data, any Error> in
+      do {
+        return .success(try await cameraSession.capturePhoto())
+      } catch {
+        return .failure(error)
+      }
+    }.value.get()
+    return try await CapturedPhoto.uprightThreeByFour(from: data)
+  }
+
   @discardableResult
-  private func enqueueSessionCall(
-    _ call: @escaping () async -> Void
-  ) -> Task<Void, Never> {
+  private func enqueueSessionCall<Value: Sendable>(
+    _ call: @escaping () async -> Value
+  ) -> Task<Value, Never> {
     let task = Task { [previous = sessionTask] in
       await previous?.value
-      await call()
+      return await call()
     }
-    sessionTask = task
+    sessionTask = Task { _ = await task.value }
     return task
   }
 }

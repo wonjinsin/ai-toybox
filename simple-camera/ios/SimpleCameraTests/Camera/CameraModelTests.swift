@@ -18,18 +18,19 @@ struct CameraModelTests {
   }
 
   private func makeModel(
-    cameraSession: RecordingCameraSession = RecordingCameraSession()
+    cameraSession: RecordingCameraSession = RecordingCameraSession(),
+    provider: RecordingSkinMaskProvider = RecordingSkinMaskProvider(mask: nil),
+    saver: RecordingPhotoSaver = RecordingPhotoSaver()
   ) -> CameraModel {
-    CameraModel(
+    let pipeline = CorrectionPipeline(
+      skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))
+    return CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore, cameraPositionStore: cameraPositionStore,
-      cameraSession: cameraSession
+      cameraSession: cameraSession, methodStore: methodStore, pipeline: pipeline,
+      photoSaver: saver
     ) { [methodStore, lastSavedPhotoStore] in
       EditModel(
-        photo: $0,
-        pipeline: CorrectionPipeline(
-          skinMaskProvider: RecordingSkinMaskProvider(mask: nil),
-          classicCorrector: ClassicCorrector(recipe: .standard)),
-        methodStore: methodStore, photoSaver: RecordingPhotoSaver(),
+        photo: $0, pipeline: pipeline, methodStore: methodStore, photoSaver: saver,
         lastSavedPhotoStore: lastSavedPhotoStore)
     }
   }
@@ -191,5 +192,134 @@ struct CameraModelTests {
     await model.recheckAccess()
 
     #expect(model.cameraStatus == .running)
+  }
+
+  // MARK: Capture
+
+  @Test func offSavesTheCaptureWithoutLookingForFaces() async throws {
+    methodStore.save(.off)
+    let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
+    let provider = RecordingSkinMaskProvider(mask: nil)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data), provider: provider, saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    let saved = try #require(await saver.savedPhotos.first)
+    #expect(try rgbaPixels(of: saved) == rgbaPixels(of: PhotoDecoder.uprightImage(from: data)))
+    #expect(await provider.requests == 0)
+  }
+
+  @Test func classicSavesTheCorrectedCapture() async throws {
+    let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
+    let mask = SkinMask(image: try halfMask(width: 48, height: 64))
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data),
+      provider: RecordingSkinMaskProvider(mask: mask), saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    let saved = try #require(await saver.savedPhotos.first)
+    let captured = try await CapturedPhoto.uprightThreeByFour(from: data)
+    let expected = try await ClassicCorrector(recipe: .standard).render(captured, mask: mask)
+    #expect(try rgbaPixels(of: saved) == rgbaPixels(of: expected))
+  }
+
+  @Test func facesAreFoundOnTheFullSizeThreeByFourCapture() async throws {
+    let data = try jpegData(of: solidImage(width: 3200, height: 2400), orientation: .up)
+    let provider = RecordingSkinMaskProvider(mask: nil)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data), provider: provider, saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(await provider.requestedSizes == [CGSize(width: 1800, height: 2400)])
+    let saved = try #require(await saver.savedPhotos.first)
+    #expect(saved.width == 1800 && saved.height == 2400)
+  }
+
+  @Test func savingACaptureUpdatesTheAlbumButton() async throws {
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let model = makeModel(cameraSession: RecordingCameraSession(photoData: data))
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(model.albumThumbnail != nil)
+  }
+
+  @Test func shutterDoesNothingWithoutARunningCamera() async throws {
+    let session = RecordingCameraSession(hasCamera: false)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(cameraSession: session, saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(await session.captures == 0)
+    #expect(await saver.savedPhotos.isEmpty)
+  }
+
+  @Test func failedCaptureShowsCaptureFailed() async {
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(captureError: CocoaError(.fileReadUnknown)))
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(model.failure?.code == .captureFailed)
+  }
+
+  @Test func failedSaveShowsTheSaverError() async throws {
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data),
+      saver: RecordingPhotoSaver(failingWith: AppError(.saveDenied)))
+    await model.startCamera()
+
+    await model.capture()
+
+    #expect(model.failure?.code == .saveDenied)
+    #expect(model.albumThumbnail == nil)
+  }
+
+  @Test func flipTappedDuringACaptureRunsAfterIt() async throws {
+    let data = try jpegData(of: solidImage(width: 30, height: 40), orientation: .up)
+    let session = RecordingCameraSession(photoData: data)
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+    await session.onNextCapture { model.flipCamera() }
+
+    await model.capture()
+    await model.waitForSession()
+
+    #expect(await session.calls == [.start(.back), .capture, .switchCamera(.front)])
+  }
+
+  // MARK: Method
+
+  @Test func methodChosenOnTheCameraIsRemembered() {
+    let model = makeModel()
+
+    model.select(.off)
+
+    #expect(model.selectedMethod == .off)
+    #expect(methodStore.load() == .off)
+  }
+
+  @Test func closingTheEditorPicksUpTheMethodChosenThere() async throws {
+    let model = makeModel()
+    await model.openPhoto(try jpegData(of: solidImage(width: 30, height: 40), orientation: .up))
+    model.editModel?.select(.off)
+
+    model.closeEditor()
+
+    #expect(model.selectedMethod == .off)
   }
 }

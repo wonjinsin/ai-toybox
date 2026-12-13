@@ -12,6 +12,8 @@ nonisolated protocol CameraSession: Sendable {
   /// usable camera at `position`.
   func switchCamera(to position: CameraPosition) async -> Bool
   func stop() async
+  /// Takes one photo and returns its encoded bytes, orientation in the metadata.
+  func capturePhoto() async throws -> Data
   /// Points a preview layer at the session.
   @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer)
 }

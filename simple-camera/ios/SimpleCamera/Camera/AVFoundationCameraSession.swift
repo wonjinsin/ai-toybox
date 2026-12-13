@@ -34,6 +34,10 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     await onQueue { self.session.stopRunning() }
   }
 
+  func capturePhoto() async throws -> Data {
+    throw AppError(.captureFailed)
+  }
+
   /// Attaching a preview layer on the main thread is the documented pattern; it only reads the
   /// constant `session`, not the queue's state.
   @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer) {
