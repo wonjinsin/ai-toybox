@@ -12,7 +12,7 @@ paths:
 | `CorrectionMethod`, `ClassicRecipe` 같은 값 | 순수 테스트 | 시뮬레이터 |
 | `CorrectionPipeline` 분기 | `SkinMaskProvider` 대역 | 시뮬레이터 |
 | Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
-| MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests` 한 곳에만 | 시뮬레이터, 안 되면 실기기 |
+| MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
 | 카메라 미리보기·촬영, 30fps | 직접 조작, Instruments | 실기기만 |
 

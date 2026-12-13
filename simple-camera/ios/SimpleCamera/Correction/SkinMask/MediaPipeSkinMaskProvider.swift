@@ -8,7 +8,7 @@ import MediaPipeTasksVision
 actor MediaPipeSkinMaskProvider: SkinMaskProvider {
   /// Longest side photos are analysed at. The mask is smooth, so more pixels only add time;
   /// the corrector stretches it back to the photo.
-  nonisolated private static let analysisSize = 1024
+  nonisolated static let analysisSize = 1024
   /// Blur radius that softens the mask edge, as a fraction of the longest side.
   nonisolated private static let featherRadius = 0.006
   /// How far past their landmark outline eyes, brows and lips are kept out, as a fraction

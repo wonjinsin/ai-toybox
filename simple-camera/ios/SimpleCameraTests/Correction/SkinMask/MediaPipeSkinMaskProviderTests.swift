@@ -72,8 +72,9 @@ struct MediaPipeSkinMaskProviderTests {
     let photo = try fixturePhoto("portrait")
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
     let mask = try #require(try await provider.skinMask(for: photo)).image
-    // Landmarks found on the same 1024-pixel copy the provider analyses.
-    let analysed = Thumbnail.make(from: photo, maxPixelSize: 1024)
+    // Landmarks found on a copy the size the provider analyses.
+    let analysed = Thumbnail.make(
+      from: photo, maxPixelSize: MediaPipeSkinMaskProvider.analysisSize)
     let face = try #require(
       try MediaPipeTasks(bundle: .main).faceLandmarker
         .detect(image: MPImage(cgImage: analysed)).faceLandmarks.first)
