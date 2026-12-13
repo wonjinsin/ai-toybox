@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import MediaPipeTasksVision
 import Testing
 
 @testable import SimpleCamera
@@ -62,6 +63,29 @@ struct MediaPipeSkinMaskProviderTests {
 
     for (x, y) in Portrait.background {
       #expect(try maskValue(mask.image, x: x, y: y) == 0, "background at \(x), \(y)")
+    }
+  }
+
+  /// Exactly zero on the outlines too: feathering must not bring smoothing back onto the
+  /// edges of eyes, brows and lips.
+  @Test func featureOutlinesAreLeftCompletelyAlone() async throws {
+    let photo = try fixturePhoto("portrait")
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+    let mask = try #require(try await provider.skinMask(for: photo)).image
+    // Landmarks found on the same 1024-pixel copy the provider analyses.
+    let analysed = Thumbnail.make(from: photo, maxPixelSize: 1024)
+    let face = try #require(
+      try MediaPipeTasks(bundle: .main).faceLandmarker
+        .detect(image: MPImage(cgImage: analysed)).faceLandmarks.first)
+    let weights = try grayPixels(of: mask)
+
+    for feature in SkinRegion.excludedFeatures {
+      for index in Set(feature.flatMap { [$0.start, $0.end] }) where face.indices.contains(index) {
+        let column = min(Int(Double(face[index].x) * Double(mask.width)), mask.width - 1)
+        let row = min(Int(Double(face[index].y) * Double(mask.height)), mask.height - 1)
+        let weight = weights[row * mask.width + column]
+        #expect(weight == 0, "landmark \(index) weight \(weight)")
+      }
     }
   }
 
