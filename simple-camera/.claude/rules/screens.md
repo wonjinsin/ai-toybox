@@ -16,41 +16,55 @@ paths:
 - 규칙: 화면마다 `@Observable final class XxxModel` 하나가 상태와 동작을 갖고, View는
   모델 상태를 그리고 모델 메서드만 부른다. 모델은 기본 격리(MainActor)로 둔다.
 - View에서 `CorrectionPipeline`, MediaPipe, Metal, PhotoKit을 직접 부르지 않는다.
-- 편집 화면은 화면 크기 사본(긴 변 2048)에 모든 방식을 미리 한 번씩 돌려 두고, 방식을 고르면
+- 편집 화면은 `PickedPhoto.screenCopy`(긴 변 2048)에 모든 방식을 미리 한 번씩 돌려 두고, 방식을 고르면
   저장해 둔 결과로 바로 바꾼다. 아직 없거나 실패한 방식만 앞 작업이 끝난 뒤 다시 돌린다.
 - 저장은 화면 사본이 아니라 원본 크기 사진을 다시 보정한다.
 - 고르지 않은 방식의 실패는 조용히 평범한 썸네일로 남고, 고른 방식의 실패만 오류로 보인다.
 - 확인: 모델 테스트로 선택 기억, 결과 반영, 오류 상태를 본다(testing.md).
 
 ```swift
-// Edit/EditModel.swift (save, dismissFailure 생략)
+// Edit/EditModel.swift (save(), stopSaving, dismissFailure 생략)
+/// State of the edit screen for one photo picked from the library.
 @Observable
-final class EditModel: Identifiable {
+final class EditModel {
+  enum SaveState: Equatable { case ready, saving, saved }
+
   private(set) var shownPhoto: CGImage
   private(set) var selectedMethod: CorrectionMethod
+  private(set) var saveState: SaveState = .ready
   private(set) var failure: AppError?
   private(set) var isComparing = false
 
   /// What the photo area draws: the uncorrected copy while the user holds compare.
   var displayedPhoto: CGImage { isComparing ? preview : shownPhoto }
 
-  static let previewPixelSize = 2048
-
+  private let original: CGImage
   private let preview: CGImage
-  private let plainThumbnail: CGImage
   private let pipeline: CorrectionPipeline
   private let methodStore: MethodStore
+  private let photoSaver: any PhotoSaver
+  private let lastSavedPhotoStore: LastSavedPhotoStore
+  /// Stands in for a method whose result is not ready, or failed.
+  private let plainThumbnail: CGImage
+  /// Each method's result on `preview`, kept so switching back is instant.
   private var previews: [CorrectionMethod: CGImage] = [:]
   private var thumbnails: [CorrectionMethod: CGImage] = [:]
+  /// The latest preview pass; `nil` only before the first one starts.
   private var renderTask: Task<Void, Never>?
 
-  init(photo: PickedPhoto, pipeline: CorrectionPipeline, methodStore: MethodStore) {
-    preview = Thumbnail.make(from: photo.image, maxPixelSize: Self.previewPixelSize)
+  init(
+    photo: PickedPhoto, pipeline: CorrectionPipeline, methodStore: MethodStore,
+    photoSaver: any PhotoSaver, lastSavedPhotoStore: LastSavedPhotoStore
+  ) {
+    original = photo.image
+    preview = photo.screenCopy
     shownPhoto = preview
     plainThumbnail = photo.thumbnail
     selectedMethod = methodStore.load()
     self.pipeline = pipeline
     self.methodStore = methodStore
+    self.photoSaver = photoSaver
+    self.lastSavedPhotoStore = lastSavedPhotoStore
     renderTask = Task { await renderPreviews() }
   }
 
@@ -58,6 +72,7 @@ final class EditModel: Identifiable {
     guard method != selectedMethod else { return }
     selectedMethod = method
     methodStore.save(method)
+    if saveState == .saved { saveState = .ready }
     if let rendered = previews[method] {
       shownPhoto = rendered
     } else {
@@ -73,14 +88,20 @@ final class EditModel: Identifiable {
     thumbnails[method] ?? plainThumbnail
   }
 
-  func beginComparing() { isComparing = true }
-  func endComparing() { isComparing = false }
+  func beginComparing() {
+    isComparing = true
+  }
+
+  func endComparing() {
+    isComparing = false
+  }
 
   /// Lets tests await the latest render without sleeping.
   func waitForRender() async {
     await renderTask?.value
   }
 
+  /// Renders every method on the screen copy, so thumbnails show real results.
   private func renderPreviews() async {
     for method in CorrectionMethod.allCases where previews[method] == nil {
       do {
@@ -94,6 +115,7 @@ final class EditModel: Identifiable {
       } catch {
         let failure = error as? AppError ?? AppError(.renderFailed, causedBy: error)
         Log.correction.error("render failed: \(failure.code.rawValue, privacy: .public)")
+        // Only the chosen method speaks up; others keep the plain thumbnail until chosen.
         if method == selectedMethod { self.failure = failure }
       }
     }

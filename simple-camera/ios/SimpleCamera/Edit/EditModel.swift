@@ -26,6 +26,7 @@ final class EditModel {
   /// Each method's result on `preview`, kept so switching back is instant.
   private var previews: [CorrectionMethod: CGImage] = [:]
   private var thumbnails: [CorrectionMethod: CGImage] = [:]
+  /// The latest preview pass; `nil` only before the first one starts.
   private var renderTask: Task<Void, Never>?
 
   init(

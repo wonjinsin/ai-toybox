@@ -67,7 +67,7 @@ nonisolated final class ClassicCorrector: Sendable {
   }
 
   /// Draws the photo as RGBA8 in its own RGB color space (so Display P3 survives),
-  /// falling back to sRGB when that space cannot back an 8-bit bitmap.
+  /// falling back to sRGB when that space cannot back an 8-bit bitmap. `nil` when neither can.
   private static func rgbaContext(drawing photo: CGImage, into buffer: any MTLBuffer)
     -> CGContext?
   {

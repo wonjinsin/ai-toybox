@@ -52,8 +52,8 @@ nonisolated func noisyImage(width: Int, height: Int) throws -> CGImage {
   }
 }
 
-/// A gray mask that is 0 left of `edge` (a fraction of the width) and 255 from it on.
-nonisolated func halfMask(width: Int, height: Int, edge: Double = 0.5) throws -> CGImage {
+/// A gray mask that is 0 on the left half and 255 on the right half.
+nonisolated func halfMask(width: Int, height: Int) throws -> CGImage {
   let context = try #require(
     CGContext(
       data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -61,7 +61,7 @@ nonisolated func halfMask(width: Int, height: Int, edge: Double = 0.5) throws ->
   context.setFillColor(gray: 0, alpha: 1)
   context.fill(CGRect(x: 0, y: 0, width: width, height: height))
   context.setFillColor(gray: 1, alpha: 1)
-  let left = Double(width) * edge
+  let left = Double(width) / 2
   context.fill(CGRect(x: left, y: 0, width: Double(width) - left, height: Double(height)))
   return try #require(context.makeImage())
 }

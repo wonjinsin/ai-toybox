@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// DESIGN.md "원본 비교 버튼": a 44pt circle that reports press and release, so the
-/// screen shows the original only while it is held. Used on the camera and edit screens.
+/// screen shows the original only while it is held. DESIGN.md puts it on the camera and
+/// edit screens.
 struct CompareButton: View {
   let isPressed: Bool
   let onPressingChanged: (Bool) -> Void

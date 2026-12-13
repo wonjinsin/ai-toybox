@@ -55,7 +55,8 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
     return loaded
   }
 
-  /// An upright RGBA copy no larger than `analysisSize` on its longest side.
+  /// An upright RGBA copy no larger than `analysisSize` on its longest side. `nil` when
+  /// Core Graphics cannot make the bitmap.
   private func analysisCopy(of photo: CGImage) -> CGImage? {
     let scale = min(1, Double(Self.analysisSize) / Double(max(photo.width, photo.height)))
     let width = max(1, Int((Double(photo.width) * scale).rounded()))
@@ -90,7 +91,8 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
     }
   }
 
-  /// 255 everywhere except over each face's eyes, brows and lips, which are 0.
+  /// 255 everywhere except over each face's eyes, brows and lips, which are 0. `nil` when
+  /// Core Graphics cannot make the bitmap.
   private func featureCutout(faces: [[NormalizedLandmark]], width: Int, height: Int)
     -> [UInt8]?
   {
@@ -128,7 +130,8 @@ actor MediaPipeSkinMaskProvider: SkinMaskProvider {
     return drawn ? keep : nil
   }
 
-  /// Softens the mask edge with a tent blur and wraps it as a gray image.
+  /// Softens the mask edge with a tent blur and wraps it as a gray image. `nil` when the
+  /// blur or the image cannot be made.
   private func featheredImage(_ weights: [UInt8], width: Int, height: Int) -> CGImage? {
     let radius = max(1, Int((Self.featherRadius * Double(max(width, height))).rounded()))
     var source = weights

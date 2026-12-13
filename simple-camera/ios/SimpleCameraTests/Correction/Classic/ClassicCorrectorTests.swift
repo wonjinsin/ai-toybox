@@ -10,17 +10,20 @@ struct ClassicCorrectorTests {
   private let height = 48
 
   @Test func pixelsOutsideTheMaskStayTheSame() async throws {
-    let photo = try noisyImage(width: width, height: height)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
+    let photo = try fixturePhoto("portrait")
+    let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
 
     let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
 
     let before = try rgbaPixels(of: photo)
     let after = try rgbaPixels(of: result)
     #expect(after.count == before.count)
-    for index in before.indices where (index / 4) % width < width / 2 {
-      #expect(abs(Int(after[index]) - Int(before[index])) <= untouchedTolerance)
-    }
+    let largestChange =
+      before.indices
+      .filter { ($0 / 4) % photo.width < photo.width / 2 }
+      .map { abs(Int(after[$0]) - Int(before[$0])) }
+      .max() ?? 0
+    #expect(largestChange <= untouchedTolerance)
   }
 
   @Test func skinInsideTheMaskGetsSmoother() async throws {

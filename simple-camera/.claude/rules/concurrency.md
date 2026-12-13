@@ -23,7 +23,10 @@ paths:
   바뀌는 상태를 가진 구현은 `actor`로 둔다(`MediaPipeSkinMaskProvider`는 처음 쓸 때 모델을
   불러 담아 둔다). extension 안에 선언한 타입도 기본 MainActor이니 `nonisolated`를 붙인다.
 - 무거운 이미지 작업(MediaPipe, Metal, 큰 이미지 변환)은 `@concurrent` async 함수로 만들어
-  어떤 호출자에서 불러도 메인 액터에서 돌지 않게 한다.
+  어떤 호출자에서 불러도 메인 액터에서 돌지 않게 한다. actor의 메서드는 이미 그 actor에서
+  돌므로 `@concurrent`가 필요 없다(`MediaPipeSkinMaskProvider.skinMask(for:)`).
+- 사진을 고르면 원본 디코딩, 화면 사본(긴 변 2048), 썸네일을 `PhotoDecoder`가 한 번에 메인
+  밖에서 만든다. 화면 모델의 init에서 큰 이미지를 줄이지 않는다.
 - 예시: correction.md의 `CorrectionPipeline`(nonisolated 타입, `@concurrent func apply`)과
   screens.md의 `EditModel`(MainActor 모델이 `await`로 넘김)이 이 설정에서 빌드된다.
 - 확인: 앱 타깃이 경고 없이 빌드되고, 무거운 함수에 `@concurrent`가 붙어 있다(리뷰).
@@ -42,7 +45,8 @@ paths:
   같은 줄 주석으로 적을 때만 쓴다.
 - 콜백 API(AVFoundation 델리게이트, MediaPipe `liveStreamResultHandler`)는 임의 스레드에서
   불린다. 콜백 안에서 화면 상태를 바꾸지 않고, 주인 액터로 넘긴 뒤 바꾼다.
-- 오래 사는 Metal 장치, 커맨드 큐, MediaPipe 인스턴스는 한 주인이 갖고 init에서 만든다.
+- 오래 사는 Metal 장치와 커맨드 큐는 한 주인이 갖고 init에서 만든다. MediaPipe 인스턴스는
+  모델 파일이 없어도 앱이 열리도록 provider actor가 처음 쓸 때 한 번 만들어 담아 둔다.
 
 ## 카메라와 실시간 경로
 
