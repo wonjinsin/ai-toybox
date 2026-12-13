@@ -1,9 +1,9 @@
 /// Correction methods in screen order. Adding a case adds it to every method row.
 nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
   case off
+  case classic
 
-  // Task 3 adds `classic` and makes it the default.
-  static let defaultMethod: CorrectionMethod = .off
+  static let defaultMethod: CorrectionMethod = .classic
 
   /// Restores a remembered ID. An ID this build does not know falls back to the default.
   init(storedID: String?) {
@@ -13,6 +13,7 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
   var title: String {
     switch self {
     case .off: "없음"
+    case .classic: "classic"
     }
   }
 }
