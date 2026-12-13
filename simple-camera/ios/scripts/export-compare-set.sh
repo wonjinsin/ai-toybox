@@ -1,0 +1,14 @@
+#!/bin/sh
+# Writes this app's classic result for each photo in simple-camera/compare-set/originals/
+# into compare-set/classic/, using the real models and shader on the iOS simulator.
+# The folder is git-ignored; it may hold real faces.
+set -eu
+
+cd "$(dirname "$0")/.."
+set_dir="$(cd ../compare-set && pwd)"
+destination="${DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}"
+
+TEST_RUNNER_COMPARE_SET_DIR="$set_dir" xcodebuild test -scheme SimpleCamera \
+  -destination "$destination" -derivedDataPath build/DerivedData \
+  -only-testing:SimpleCameraTests/CompareSetExport
+ls -1 "$set_dir/classic"

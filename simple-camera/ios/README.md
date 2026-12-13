@@ -36,3 +36,16 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 - 디자인 토큰 테스트는 `../DESIGN.md`를 Mac 디스크에서 직접 읽는다. 그래서 시뮬레이터에서만
   통과하고 실기기에서는 실패한다.
 - 카메라, 실시간 보정, 30fps는 시뮬레이터로 확인할 수 없다. 실기기에서 확인한다.
+
+## 비교 세트
+
+같은 원본으로 이 앱(classic)과 상용 앱 결과를 나란히 보는 로컬 폴더다(`../compare-set/`, git 제외).
+
+```sh
+./scripts/export-compare-set.sh   # compare-set/originals/의 사진을 classic으로 보정해 classic/에 쓴다
+```
+
+- 시뮬레이터에서 실제 모델과 셰이더로 돌린다(`CompareSetExport`). `COMPARE_SET_DIR`가 없으면
+  보통 테스트 실행에서는 건너뛴다.
+- 상용 앱 결과는 휴대폰에서 만들어 같은 파일 이름으로 `beautyplus/`, `soda/`에 넣고, 항목별 판단은
+  `NOTES.md`에 적는다. 상용 앱의 값이나 결과물을 앱 코드에 쓰지 않는다.
