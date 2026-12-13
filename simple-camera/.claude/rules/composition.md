@@ -45,7 +45,8 @@ final class AppRoot {
     cameraModel = CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore,
       cameraPositionStore: CameraPositionStore(defaults: .standard),
-      cameraSession: AVFoundationCameraSession()
+      cameraSession: AVFoundationCameraSession(), methodStore: methodStore, pipeline: pipeline,
+      photoSaver: photoSaver
     ) { photo in
       EditModel(
         photo: photo, pipeline: pipeline, methodStore: methodStore, photoSaver: photoSaver,
@@ -55,8 +56,8 @@ final class AppRoot {
 }
 ```
 
-`CorrectionPipeline`은 `AppRoot.init`에서 한 번 만들고, 앨범 편집(`EditModel`)과 촬영(Task 6)이
-같은 인스턴스를 쓴다. 바뀌면 이 예시도 같은 변경에서 고친다.
+`CorrectionPipeline`, `MethodStore`, `PhotoSaver`는 `AppRoot.init`에서 한 번 만들고, 앨범
+편집(`EditModel`)과 촬영(`CameraModel`)이 같은 인스턴스를 쓴다. 바뀌면 이 예시도 같은 변경에서 고친다.
 
 ## 라이트 모드 고정
 

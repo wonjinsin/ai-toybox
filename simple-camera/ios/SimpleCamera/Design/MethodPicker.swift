@@ -4,7 +4,8 @@ import SwiftUI
 /// The correction method row: one photo thumbnail per method, in `CorrectionMethod` order.
 struct MethodPicker: View {
   let selected: CorrectionMethod
-  let thumbnail: (CorrectionMethod) -> CGImage
+  /// `nil` draws an empty grouped square, as on the camera before the first live snapshot.
+  let thumbnail: (CorrectionMethod) -> CGImage?
   let onSelect: (CorrectionMethod) -> Void
 
   /// DESIGN.md `components.method-thumb`.
@@ -33,9 +34,14 @@ struct MethodPicker: View {
       onSelect(method)
     } label: {
       VStack(spacing: Spacing.labelGap) {
-        Image(decorative: thumbnail(method), scale: 1)
-          .resizable()
-          .scaledToFill()
+        Palette.grouped.color
+          .overlay {
+            if let image = thumbnail(method) {
+              Image(decorative: image, scale: 1)
+                .resizable()
+                .scaledToFill()
+            }
+          }
           .frame(width: Self.thumbSize, height: Self.thumbSize)
           .clipShape(shape)
           .overlay {

@@ -55,6 +55,19 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
+  /// The camera's method thumbnails run classic on live snapshots this small.
+  @Test func faceIsFoundAtLiveSnapshotSize() async throws {
+    let snapshot = Thumbnail.make(
+      from: try fixturePhoto("portrait"),
+      maxPixelSize: AVFoundationCameraSession.snapshotPixelSize)
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: snapshot))
+
+    let (x, y) = Portrait.skin[1]
+    #expect(try maskValue(mask.image, x: x, y: y) >= skinWeight)
+  }
+
   /// Exactly zero, not merely small: the corrector skips weight-0 pixels and keeps them exact.
   @Test func portraitBackgroundIsLeftCompletelyAlone() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)

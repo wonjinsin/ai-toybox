@@ -158,3 +158,19 @@ final class EditModel {
   다시 앞으로 오면(`scenePhase` `.active`) 권한을 다시 확인한다. 설정에서 허용하고 돌아온 경우다.
 - 마지막에 쓴 카메라(전면·후면)는 `Camera/CameraPositionStore`가 기억한다(키 `camera.position`,
   모르는 값은 후면).
+
+### 촬영과 방식 줄
+
+- 촬영은 `CameraModel.capture()` 하나다: 세션 큐에서 `capturePhoto()`로 데이터를 받고, 큐 밖에서
+  `CapturedPhoto.uprightThreeByFour`(방향 바로 세우기 + 가운데 3:4 자르기), 앨범 편집과 같은
+  `pipeline.apply`, `photoSaver.save`, `lastSavedPhotoStore.save` 순서로 간다. 원본 크기 3:4
+  사진에 바로 보정하고, 화면 사본을 거치지 않는다.
+- 촬영 중에는 셔터를 다시 눌러도 무시한다(`isCapturing`). 실패는 단계 코드(`captureFailed`,
+  `renderFailed`, `saveFailed`)로 오류 알림에 보인다. 마지막 저장 사본만 실패하면 로그만 남긴다.
+- 사진 출력과 비디오 출력 연결은 `videoRotationAngle` 90(세로 고정)이고, 전면은 미러링해서
+  저장 사진이 미리보기와 같은 좌우가 된다. `maxPhotoDimensions`는 기본값 그대로다. 보정이 픽셀당
+  약 25바이트를 쓰므로 48MP는 타일 처리 전까지 쓰지 않는다.
+- 방식 줄은 시트 맨 위(`Size.methodRowTop`)에 `Design/MethodPicker`로 그리고, 편집 화면과 같은
+  `MethodStore`를 쓴다. 편집 화면을 닫으면 그 화면에서 고른 방식을 다시 읽는다.
+- 썸네일은 비디오 출력에서 약 1초마다 받은 스냅샷(긴 변 640)에 방식마다 `pipeline.apply`를
+  돌린 결과다. 첫 스냅샷 전에는 빈 회색 칸이고, 실패한 방식은 평범한 스냅샷 썸네일이 된다(로그 없음).

@@ -14,7 +14,7 @@ paths:
 // Shared/AppError.swift
 nonisolated struct AppError: Error, Sendable, Equatable {
   enum Code: String, Sendable {
-    case modelMissing, photoUnreadable, renderFailed, saveDenied, saveFailed
+    case modelMissing, photoUnreadable, renderFailed, saveDenied, saveFailed, captureFailed
   }
 
   let code: Code

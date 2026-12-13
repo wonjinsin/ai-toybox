@@ -55,6 +55,13 @@ paths:
 - 시작·전환·정지 호출은 `CameraModel`이 앞 호출을 기다린 뒤 넘긴다(`sessionTask`). 편집 화면을
   열고 닫거나 전환을 빠르게 눌러도 세션이 받는 순서가 화면이 요청한 순서와 같다. 그 호출에 따른
   상태(`cameraStatus`, `cameraPosition`)도 같은 큐 안에서 호출이 끝난 뒤 바꾼다.
+- 촬영(`capturePhoto()`)도 같은 순서 안에 넣어 촬영 도중 전환·정지가 끼어들지 않게 한다. 디코딩,
+  3:4 자르기, 보정, 저장은 순서 밖에서 하므로 그동안 다음 세션 호출이 기다리지 않는다.
+- 사진 출력 델리게이트(`PhotoCaptureDelegate`)는 촬영 한 번마다 만들고, 세션이 끝날 때까지 잡아 둔다
+  (`inFlightCapture`, 세션 큐에서만 만진다). 결과는 continuation으로 넘긴다.
+- 방식 썸네일용 스냅샷은 `SnapshotMaker`가 자기 직렬 큐에서 만든다(1초 간격, 긴 변 640). 큐에서만
+  만지는 상태라 `@unchecked Sendable`이다. `AsyncStream`은 `.bufferingNewest(1)`이라 모델이 렌더하는
+  동안 들어온 스냅샷은 최신 하나만 남는다.
 - 프레임은 전용 큐에서 받아 처리하고, 처리 중이면 새 프레임은 버린다(지연보다 최신 프레임).
 - 미리보기에서는 직전 마스크를 다시 써도 된다. 재사용 간격은 상수 하나로 둔다(plan Task 7).
 - 프레임마다 로그를 쓰지 않는다. 시간 측정은 `OSSignposter` 구간으로 한다(errors-logging.md).

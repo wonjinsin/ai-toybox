@@ -212,6 +212,21 @@ struct CameraModelTests {
     #expect(await provider.requests == 0)
   }
 
+  @Test func classicWithoutAFaceSavesTheCaptureUncorrected() async throws {
+    let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
+    let provider = RecordingSkinMaskProvider(mask: nil)
+    let saver = RecordingPhotoSaver()
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(photoData: data), provider: provider, saver: saver)
+    await model.startCamera()
+
+    await model.capture()
+
+    let saved = try #require(await saver.savedPhotos.first)
+    #expect(try rgbaPixels(of: saved) == rgbaPixels(of: PhotoDecoder.uprightImage(from: data)))
+    #expect(await provider.requests == 1)
+  }
+
   @Test func classicSavesTheCorrectedCapture() async throws {
     let data = try jpegData(of: noisyImage(width: 48, height: 64), orientation: .up)
     let mask = SkinMask(image: try halfMask(width: 48, height: 64))
@@ -321,5 +336,38 @@ struct CameraModelTests {
     model.closeEditor()
 
     #expect(model.selectedMethod == .off)
+  }
+
+  // MARK: Method thumbnails
+
+  @Test func liveSnapshotsBecomeMethodThumbnails() async throws {
+    let snapshot = try noisyImage(width: 480, height: 640)
+    let mask = SkinMask(image: try halfMask(width: 48, height: 64))
+    let provider = RecordingSkinMaskProvider(mask: mask)
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(snapshots: [snapshot]), provider: provider)
+    #expect(model.thumbnail(for: .classic) == nil)
+
+    await model.showMethodThumbnails()
+
+    let plain = try #require(model.thumbnail(for: .off))
+    let classic = try #require(model.thumbnail(for: .classic))
+    #expect(try rgbaPixels(of: classic) != rgbaPixels(of: plain))
+    // Classic ran on the snapshot itself, then the result was shrunk.
+    #expect(await provider.requestedSizes == [CGSize(width: 480, height: 640)])
+  }
+
+  @Test func failedClassicThumbnailQuietlyShowsThePlainSnapshot() async throws {
+    let snapshot = try noisyImage(width: 48, height: 64)
+    let model = makeModel(
+      cameraSession: RecordingCameraSession(snapshots: [snapshot]),
+      provider: RecordingSkinMaskProvider(mask: nil, failingWith: AppError(.modelMissing)))
+
+    await model.showMethodThumbnails()
+
+    let plain = try #require(model.thumbnail(for: .off))
+    let classic = try #require(model.thumbnail(for: .classic))
+    #expect(try rgbaPixels(of: classic) == rgbaPixels(of: plain))
+    #expect(model.failure == nil)
   }
 }

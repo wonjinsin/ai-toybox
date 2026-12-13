@@ -67,6 +67,8 @@ struct CameraView: View {
         .accessibilityLabel("카메라 미리보기")
       sheet
     }
+    // Lives as long as the camera is on screen; the editor and permission screen end it.
+    .task { await model.showMethodThumbnails() }
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
@@ -74,6 +76,10 @@ struct CameraView: View {
 
   private var sheet: some View {
     VStack(spacing: 0) {
+      MethodPicker(
+        selected: model.selectedMethod, thumbnail: model.thumbnail(for:), onSelect: model.select
+      )
+      .padding(.top, Size.methodRowTop)
       Spacer(minLength: 0)
       captureRow
     }
@@ -97,7 +103,7 @@ struct CameraView: View {
       }
       .accessibilityLabel("앨범에서 사진 고르기")
       Spacer()
-      ShutterSlot()
+      ShutterButton { Task { await model.capture() } }
       Spacer()
       FlipButton(action: model.flipCamera)
     }
@@ -108,6 +114,7 @@ struct CameraView: View {
 
 /// Component sizes from DESIGN.md `components`, in points.
 private enum Size {
+  static let methodRowTop: CGFloat = 56
   static let captureRow: CGFloat = 92
   static let albumThumb: CGFloat = 48
   static let roundButton: CGFloat = 48
@@ -140,18 +147,22 @@ private struct AlbumSlot: View {
   }
 }
 
-private struct ShutterSlot: View {
+private struct ShutterButton: View {
+  let action: () -> Void
+
   var body: some View {
-    Circle()
-      .strokeBorder(Palette.accent.color, lineWidth: Size.shutterRing)
-      .overlay {
-        Circle()
-          .fill(Palette.accent.color)
-          .frame(width: Size.shutterCore, height: Size.shutterCore)
-      }
-      .frame(width: Size.shutter, height: Size.shutter)
-      .accessibilityElement()
-      .accessibilityLabel("촬영")
+    Button(action: action) {
+      Circle()
+        .strokeBorder(Palette.accent.color, lineWidth: Size.shutterRing)
+        .overlay {
+          Circle()
+            .fill(Palette.accent.color)
+            .frame(width: Size.shutterCore, height: Size.shutterCore)
+        }
+        .frame(width: Size.shutter, height: Size.shutter)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("촬영")
   }
 }
 

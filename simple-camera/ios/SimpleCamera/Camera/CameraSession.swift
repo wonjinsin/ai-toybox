@@ -14,6 +14,9 @@ nonisolated protocol CameraSession: Sendable {
   func stop() async
   /// Takes one photo and returns its encoded bytes, orientation in the metadata.
   func capturePhoto() async throws -> Data
+  /// Small upright copies of the live picture, about one a second, for the method thumbnails.
+  /// Each call starts a new stream; the newest snapshot replaces one not yet taken.
+  func snapshots() -> AsyncStream<CGImage>
   /// Points a preview layer at the session.
   @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer)
 }

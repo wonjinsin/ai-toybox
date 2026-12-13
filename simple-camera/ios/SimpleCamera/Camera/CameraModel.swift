@@ -35,6 +35,8 @@ final class CameraModel {
   private let pipeline: CorrectionPipeline
   private let photoSaver: any PhotoSaver
   private let makeEditModel: (PickedPhoto) -> EditModel
+  /// Each method's result on the latest live snapshot, shrunk for the method row.
+  private var methodThumbnails: [CorrectionMethod: CGImage] = [:]
   /// The latest session call. Each one waits for the one before, so the session sees them in
   /// the order the screen asked. `nil` until the first call is queued.
   private var sessionTask: Task<Void, Never>?
@@ -114,6 +116,19 @@ final class CameraModel {
     methodStore.save(method)
   }
 
+  /// `nil` until the first live snapshot arrives; the row then shows an empty thumbnail.
+  func thumbnail(for method: CorrectionMethod) -> CGImage? {
+    methodThumbnails[method]
+  }
+
+  /// Turns each live snapshot into method thumbnails until the stream ends or the task is
+  /// cancelled. Snapshots that arrive while one is rendering are dropped by the stream.
+  func showMethodThumbnails() async {
+    for await snapshot in cameraSession.snapshots() {
+      await renderThumbnails(from: snapshot)
+    }
+  }
+
   /// Takes a photo, corrects the full-size 3:4 capture with the chosen method and saves it.
   func capture() async {
     guard cameraStatus == .running, !isCapturing else { return }
@@ -186,6 +201,24 @@ final class CameraModel {
 
   func dismissFailure() {
     failure = nil
+  }
+
+  /// Runs every method on the snapshot itself, then shrinks it: a thumbnail-sized copy is too
+  /// small to find a face in.
+  private func renderThumbnails(from snapshot: CGImage) async {
+    let plain = Thumbnail.make(from: snapshot, maxPixelSize: PickedPhoto.thumbnailPixelSize)
+    for method in CorrectionMethod.allCases {
+      do {
+        let corrected = try await pipeline.apply(method, to: snapshot)
+        methodThumbnails[method] = Thumbnail.make(
+          from: corrected, maxPixelSize: PickedPhoto.thumbnailPixelSize)
+      } catch is CancellationError {
+        return
+      } catch {
+        // Not logged: this runs every second. The plain snapshot stands in, as in the editor.
+        methodThumbnails[method] = plain
+      }
+    }
   }
 
   /// Captures in the session queue, so a flip or stop can't land in the middle of it. Decoding

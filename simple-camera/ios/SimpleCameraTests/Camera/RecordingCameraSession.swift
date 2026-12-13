@@ -15,6 +15,7 @@ actor RecordingCameraSession: CameraSession {
   private let canSwitch: Bool
   private let photoData: Data
   private let captureError: (any Error)?
+  private let snapshotImages: [CGImage]
   /// Every session call in the order it arrived.
   private(set) var calls: [Call] = []
   private var whileStarting: (@MainActor @Sendable () -> Void)?
@@ -22,13 +23,14 @@ actor RecordingCameraSession: CameraSession {
 
   init(
     grantsAccess: Bool = true, hasCamera: Bool = true, canSwitch: Bool = true,
-    photoData: Data = Data(), captureError: (any Error)? = nil
+    photoData: Data = Data(), captureError: (any Error)? = nil, snapshots: [CGImage] = []
   ) {
     self.grantsAccess = grantsAccess
     self.hasCamera = hasCamera
     self.canSwitch = canSwitch
     self.photoData = photoData
     self.captureError = captureError
+    snapshotImages = snapshots
   }
 
   var startedPositions: [CameraPosition] {
@@ -94,6 +96,14 @@ actor RecordingCameraSession: CameraSession {
     calls.append(.capture)
     if let captureError { throw captureError }
     return photoData
+  }
+
+  /// Hands over the snapshots given to init, then ends, so a test can await the whole stream.
+  nonisolated func snapshots() -> AsyncStream<CGImage> {
+    AsyncStream { continuation in
+      for image in snapshotImages { continuation.yield(image) }
+      continuation.finish()
+    }
   }
 
   nonisolated func connect(_ preview: AVCaptureVideoPreviewLayer) {}
