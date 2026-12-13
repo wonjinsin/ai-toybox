@@ -26,13 +26,18 @@ final class PreviewDrawer: NSObject, MTKViewDelegate {
     context = device.map { CIContext(mtlDevice: $0) }
   }
 
+  /// The frame as shot while compare is held, otherwise the frame as corrected.
+  func picture(for pair: PreviewFrames.Pair) -> CVPixelBuffer {
+    showsOriginal ? pair.original : pair.shown
+  }
+
   func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
     lastDrawn = nil
   }
 
   func draw(in view: MTKView) {
     guard let pair = frames.newest else { return }
-    let picture = showsOriginal ? pair.original : pair.shown
+    let picture = picture(for: pair)
     guard picture !== lastDrawn, let drawable = view.currentDrawable,
       let commandBuffer = commandQueue?.makeCommandBuffer()
     else { return }

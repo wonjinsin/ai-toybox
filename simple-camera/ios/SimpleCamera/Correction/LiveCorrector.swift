@@ -57,7 +57,8 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
     // A frame that can't be sent (models missing) leaves the preview plain; the same cause
     // shows as an error when a photo is taken, so it isn't reported here every frame.
     try? skinMaskProvider.send(frame, timestampInMilliseconds: milliseconds) { [weak self] mask in
-      self?.queue.async { self?.reuse.receive(mask, ticket: ticket) }
+      guard let self else { return }
+      queue.async { self.reuse.receive(mask, ticket: ticket) }
     }
   }
 }

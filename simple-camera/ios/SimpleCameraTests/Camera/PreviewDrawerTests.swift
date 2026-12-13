@@ -31,6 +31,18 @@ struct PreviewDrawerTests {
     #expect(red(27, 2) < white)  // top-right: a mirror would put it here
   }
 
+  @Test func heldCompareDrawsTheFrameAsShot() throws {
+    let original = try bgraPixelBuffer(of: solidImage(width: 4, height: 4, gray: 0.2))
+    let corrected = try bgraPixelBuffer(of: solidImage(width: 4, height: 4, gray: 0.8))
+    let pair = PreviewFrames.Pair(original: original, shown: corrected)
+    let drawer = PreviewDrawer()
+    #expect(drawer.picture(for: pair) === corrected)
+
+    drawer.showsOriginal = true
+
+    #expect(drawer.picture(for: pair) === original)
+  }
+
   private func writableTexture(of buffer: CVPixelBuffer, device: any MTLDevice) -> CVMetalTexture? {
     var cache: CVMetalTextureCache?
     CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &cache)

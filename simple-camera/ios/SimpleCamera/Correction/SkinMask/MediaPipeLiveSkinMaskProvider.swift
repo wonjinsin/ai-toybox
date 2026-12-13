@@ -6,7 +6,7 @@ import MediaPipeTasksVision
 /// Skin masks for live camera frames, from MediaPipe's live-stream mode. MediaPipe drops
 /// frames sent while it is still busy, and those get no answer.
 nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
-  @unchecked Sendable  // `tasks` and `pending` are touched only on `queue`; the rest is let.
+  @unchecked Sendable  // `tasks`, `pending`, `isBuilding` are touched only on `queue`; rest is let.
 {
   /// Longest side frames are analysed at. Faces are still found this small (the live snapshot
   /// test), and the mask is built on the CPU several times a second.
@@ -19,6 +19,9 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
   private let context = CIContext()
   /// Loaded on the first frame so the app still opens when model files are missing.
   private var tasks: MediaPipeTasks?
+  /// True while a mask is being built. Frames that complete meanwhile get no answer, as MediaPipe
+  /// does with frames sent while busy, so slow builds can't pile up stale masks.
+  private var isBuilding = false
   /// Frames sent and waiting for both tasks to answer, by timestamp.
   private var pending: [Int: PendingFrame] = [:]
 
@@ -51,10 +54,12 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
     let loaded = try MediaPipeTasks(
       bundle: bundle,
       faceResults: { [weak self] result, timestamp in
-        self?.queue.async { self?.receive(timestamp) { $0.faces = try result.get().faceLandmarks } }
+        guard let self else { return }
+        queue.async { self.receive(timestamp) { $0.faces = try result.get().faceLandmarks } }
       },
       segmentResults: { [weak self] result, timestamp in
-        self?.queue.async { self?.receive(timestamp) { $0.segmentation = try result.get() } }
+        guard let self else { return }
+        queue.async { self.receive(timestamp) { $0.segmentation = try result.get() } }
       })
     tasks = loaded
     return loaded
@@ -76,15 +81,20 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
     }
     // Older frames still waiting were dropped by one of the tasks and will never complete.
     pending = pending.filter { $0.key > timestamp }
+    guard !isBuilding else { return }
+    isBuilding = true
+    let complete = frame
     buildQueue.async {
+      defer { self.queue.async { self.isBuilding = false } }
       let mask: SkinMask?
       do {
         mask = try SkinMaskBuilder.mask(
-          faces: faces, segmentation: segmentation, width: frame.width, height: frame.height)
+          faces: faces, segmentation: segmentation, width: complete.width,
+          height: complete.height)
       } catch {
         return
       }
-      frame.answer(mask)
+      complete.answer(mask)
     }
   }
 

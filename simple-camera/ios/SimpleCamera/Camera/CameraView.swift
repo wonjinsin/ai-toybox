@@ -89,6 +89,8 @@ struct CameraView: View {
       if model.isComparing {
         OriginalBadge()
           .padding(.top, Spacing.sm)
+          // The preview's label already says "원본 미리보기"; one announcement is enough.
+          .accessibilityHidden(true)
       }
     }
   }
