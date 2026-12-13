@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Testing
 
 @testable import SimpleCamera
@@ -20,6 +21,22 @@ struct ClassicFrameRendererTests {
     let actual = rgbaPixels(of: shown)
     #expect(actual.count == expected.count)
     #expect(zip(expected, actual).allSatisfy { abs(Int($0) - Int($1)) <= channelTolerance })
+  }
+
+  /// The camera tags frames with their colour space (P3 on recent iPhones). The corrected frame
+  /// must carry the same tag, or the preview shifts colour when compare is let go.
+  @Test func correctedFrameKeepsTheCameraColorSpace() throws {
+    let frame = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
+    CVBufferSetAttachment(
+      frame, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_P3_D65,
+      .shouldPropagate)
+    let renderer = ClassicFrameRenderer(recipe: .standard)
+
+    let shown = try renderer.render(
+      frame, mask: SkinMask(image: try halfMask(width: 48, height: 64)))
+
+    let primaries = CVBufferCopyAttachment(shown, kCVImageBufferColorPrimariesKey, nil)
+    #expect(primaries as? String == kCVImageBufferColorPrimaries_P3_D65 as String)
   }
 
   /// The renderer keeps the last mask drawn between frames; a new mask must replace it.

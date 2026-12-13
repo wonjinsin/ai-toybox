@@ -89,6 +89,19 @@ struct LiveCorrectorTests {
     #expect(provider.sentTimestamps == [0, 33])
   }
 
+  /// Skin found before the preview went plain may have moved by the time classic is back.
+  @Test func switchingBackToClassicWaitsForAFreshMask() {
+    let corrector = LiveCorrector(
+      skinMaskProvider: RecordingLiveSkinMaskProvider(answering: mask), recipe: .standard)
+    _ = corrector.correct(frame, at: seconds(0))
+    corrector.select(.off)
+    _ = corrector.correct(frame, at: seconds(0.033))
+
+    corrector.select(.classic)
+
+    #expect(corrector.correct(frame, at: seconds(0.066)) === frame)
+  }
+
   private func matchesWithinTolerance(_ actual: [UInt8], _ expected: [UInt8]) -> Bool {
     actual.count == expected.count
       && zip(actual, expected).allSatisfy { abs(Int($0) - Int($1)) <= channelTolerance }

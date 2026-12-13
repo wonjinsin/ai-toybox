@@ -91,7 +91,7 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 실시간 마스크를 다시 묻는 간격(100ms) | `LiveMaskReuse.interval` |
 | classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
 | 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
-| 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline` |
+| 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
   `MediaPipeTasksTests`가 모델의 label 이름과 맞는지 확인한다.
@@ -102,7 +102,8 @@ nonisolated final class CorrectionPipeline: Sendable {
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`, 실시간은 `.liveStream`이다. 모델은 번들에서 읽는다.
 - MediaPipe 호출은 쓰기 전에 공식 문서(Context7 `/websites/developers_google_edge_mediapipe`)로
-  확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 provider 밖으로 내보내지 않는다.
+  확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 `SkinMask/` 밖으로 내보내지 않는다
+  (provider와 `SkinMaskBuilder`만 다룬다).
 - `ClassicCorrector`는 nonisolated final class, 렌더는 `@concurrent`, Metal 상태는 init에서 한 번.
 - 실시간 미리보기는 `LiveCorrector`가 맡는다(Camera가 아니라 Correction에 둔다). 마스크는
   `LiveSkinMaskProvider`(`send(_:timestampInMilliseconds:answer:)`, 답의 `nil` = 얼굴 없음) 뒤에 있고,

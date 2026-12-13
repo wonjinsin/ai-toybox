@@ -21,7 +21,7 @@ paths:
 - 메인 밖에서 도는 타입은 선언에 `nonisolated`를 붙인다: `CorrectionPipeline`,
   `SkinMaskProvider` 구현, `ClassicCorrector`, 카메라 프레임 처리, 그 사이를 오가는 값.
   바뀌는 상태를 가진 구현은 `actor`로 둔다(`MediaPipeSkinMaskProvider`는 처음 쓸 때 모델을
-  불러 담아 둔다). extension 안에 선언한 타입도 기본 MainActor이니 `nonisolated`를 붙인다.
+  불러 담아 둔다). 예외는 동기 호출로 이어지는 실시간 프레임 경로다(아래 절). extension 안에 선언한 타입도 기본 MainActor이니 `nonisolated`를 붙인다.
 - 무거운 이미지 작업(MediaPipe, Metal, 큰 이미지 변환)은 `@concurrent` async 함수로 만들어
   어떤 호출자에서 불러도 메인 액터에서 돌지 않게 한다. actor의 메서드는 이미 그 actor에서
   돌므로 `@concurrent`가 필요 없다(`MediaPipeSkinMaskProvider.skinMask(for:)`).
@@ -46,7 +46,7 @@ paths:
 - 콜백 API(AVFoundation 델리게이트, MediaPipe `liveStreamResultHandler`)는 임의 스레드에서
   불린다. 콜백 안에서 화면 상태를 바꾸지 않고, 주인 액터로 넘긴 뒤 바꾼다.
 - 오래 사는 Metal 장치와 커맨드 큐는 한 주인이 갖고 init에서 만든다. MediaPipe 인스턴스는
-  모델 파일이 없어도 앱이 열리도록 provider actor가 처음 쓸 때 한 번 만들어 담아 둔다.
+  모델 파일이 없어도 앱이 열리도록 provider가 처음 쓸 때 한 번 만들어 담아 둔다.
 
 ## 카메라와 실시간 경로
 
@@ -76,16 +76,22 @@ Task 7에서 시뮬레이터 테스트로만 확인한 구조다. 실기기에�
 - 비디오 출력은 하나다. `VideoFrameRouter`가 유일한 델리게이트이고, 직렬 프레임 큐 하나에서
   `SnapshotMaker.take`와 `LiveCorrector.correct`를 차례로 부른다. 출력을 둘 두면 `hardwareCost`를
   따로 봐야 해서 나누지 않았다.
-- 프레임은 BGRA `CVPixelBuffer`로 받는다(`videoSettings`). Metal에는 `CVMetalTextureCache`로 복사 없이
-  텍스처를 만들어 넘기고, 결과도 풀에서 꺼낸 `CVPixelBuffer`로 돌려준다(`ClassicFrameRenderer`).
+- 프레임은 BGRA `CVPixelBuffer`로 받는다(`videoSettings`). 크기는 출력 기본값
+  (`automaticallyConfiguresOutputBufferDimensions` true)이라 화면 크기 정도로 줄어들 수 있고, 실기기에서
+  실제 크기를 확인한다. Metal에는 `CVMetalTextureCache`로 복사 없이 텍스처로 감싸 넘기고, `packFrame`이
+  셰이더 버퍼로 한 번 옮긴다. 결과는 풀에서 꺼낸 `CVPixelBuffer`이고 카메라 프레임의 색공간 태그를
+  그대로 옮겨 단다(`ClassicFrameRenderer`, 원본과 같은 색으로 그려지게).
 - 프레임 처리의 주인은 actor가 아니라 직렬 큐다. 델리게이트 콜백은 동기라서 결과를 await할 수 없다.
   `LiveCorrector`는 방식과 `LiveMaskReuse`를 자기 큐에서만 만지고(`@unchecked Sendable`),
-  `correct`는 `queue.sync`로 그 프레임에 보일 그림을 돌려준다.
+  `correct`는 `queue.sync`로 그 프레임에 보일 그림을 돌려준다. `MediaPipeLiveSkinMaskProvider`도 같은
+  이유로 큐에서만 만지는 class다. 마스크는 별도 큐에서 만들어, 프레임을 보내는 쪽이 그 계산을
+  기다리지 않는다.
 - GPU는 `waitUntilCompleted`로 기다린다. 그동안 들어온 프레임은 `alwaysDiscardsLateVideoFrames`로
   카메라가 버린다(지연보다 최신 프레임).
 - 마스크는 `LiveMaskReuse.interval`(100ms)마다 `MediaPipeLiveSkinMaskProvider`(`.liveStream`)에 묻는다.
   답은 MediaPipe의 결과 큐에서 오고, `LiveCorrector` 큐로 넘긴 뒤 반영한다. 답이 오기 전에는 직전
-  마스크를 쓰고, 카메라 전환·재시작(`forgetMask()`) 전에 물은 답은 버린다.
+  마스크를 쓴다. 카메라 전환·정지(`forgetMask()`)와 방식 변경 때는 마스크를 버리고, 그 전에 물은 답도
+  버린다.
 - 화면으로는 `PreviewFrames`가 원본과 보여 줄 그림 한 쌍을 넘긴다. 락 하나(`OSAllocatedUnfairLock`)에
   최신 쌍만 두므로 화면이 느리면 프레임을 건너뛴다. MainActor `PreviewDrawer`(`MTKViewDelegate`)가
   화면 주기마다 최신 쌍을 그리고, 이미 그린 그림은 다시 그리지 않는다.

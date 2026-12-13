@@ -53,7 +53,11 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
   }
 
   func stop() async {
-    await onQueue { self.session.stopRunning() }
+    await onQueue {
+      self.session.stopRunning()
+      // The camera may come back on the same side, with the skin somewhere else.
+      self.liveCorrector.forgetMask()
+    }
   }
 
   func snapshots() -> AsyncStream<CGImage> {

@@ -18,12 +18,17 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
     renderer = ClassicFrameRenderer(recipe: recipe)
   }
 
-  /// The method later frames are corrected with.
+  /// The method later frames are corrected with. A change drops the mask: skin found before
+  /// the preview went plain may have moved by the time classic is back.
   func select(_ method: CorrectionMethod) {
-    queue.async { self.method = method }
+    queue.async {
+      guard method != self.method else { return }
+      self.method = method
+      self.reuse.reset()
+    }
   }
 
-  /// Drops the current mask, for when the camera flips or restarts and skin has moved.
+  /// Drops the current mask, for when the camera flips or stops and skin has moved.
   func forgetMask() {
     queue.async { self.reuse.reset() }
   }
@@ -33,13 +38,17 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   /// the camera rather than queued.
   func correct(_ frame: CVPixelBuffer, at time: CMTime) -> CVPixelBuffer {
     queue.sync {
-      guard method == .classic else { return frame }
-      if let ticket = reuse.ask(at: time) {
-        askForMask(frame, at: time, ticket: ticket)
+      switch method {
+      case .off:
+        return frame
+      case .classic:
+        if let ticket = reuse.ticketIfDue(at: time) {
+          askForMask(frame, at: time, ticket: ticket)
+        }
+        guard let mask = reuse.mask else { return frame }
+        // A frame that fails to render is shown plain; the next one tries again.
+        return (try? renderer.render(frame, mask: mask)) ?? frame
       }
-      guard let mask = reuse.mask else { return frame }
-      // A frame that fails to render is shown plain; the next one tries again.
-      return (try? renderer.render(frame, mask: mask)) ?? frame
     }
   }
 

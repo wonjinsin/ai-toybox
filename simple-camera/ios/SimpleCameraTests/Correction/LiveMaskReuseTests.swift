@@ -15,23 +15,23 @@ struct LiveMaskReuseTests {
   @Test func firstFrameAsksForAMask() {
     var reuse = LiveMaskReuse()
 
-    #expect(reuse.ask(at: seconds(0)) != nil)
+    #expect(reuse.ticketIfDue(at: seconds(0)) != nil)
   }
 
   @Test func framesInsideTheIntervalReuseTheMask() {
     var reuse = LiveMaskReuse()
-    _ = reuse.ask(at: seconds(0))
+    _ = reuse.ticketIfDue(at: seconds(0))
 
-    #expect(reuse.ask(at: LiveMaskReuse.interval - seconds(0.001)) == nil)
-    #expect(reuse.ask(at: LiveMaskReuse.interval) != nil)
+    #expect(reuse.ticketIfDue(at: LiveMaskReuse.interval - seconds(0.001)) == nil)
+    #expect(reuse.ticketIfDue(at: LiveMaskReuse.interval) != nil)
   }
 
   @Test func frameWithoutAFaceDropsTheMask() throws {
     var reuse = LiveMaskReuse()
-    let firstAsked = reuse.ask(at: seconds(0))
+    let firstAsked = reuse.ticketIfDue(at: seconds(0))
     let first = try #require(firstAsked)
     reuse.receive(try someMask(), ticket: first)
-    let secondAsked = reuse.ask(at: LiveMaskReuse.interval)
+    let secondAsked = reuse.ticketIfDue(at: LiveMaskReuse.interval)
     let second = try #require(secondAsked)
 
     reuse.receive(nil, ticket: second)
@@ -42,19 +42,19 @@ struct LiveMaskReuseTests {
   /// The other camera's skin sits somewhere else, so its mask must not linger after a flip.
   @Test func flipDropsTheMaskAndAsksRightAway() throws {
     var reuse = LiveMaskReuse()
-    let ticketAsked = reuse.ask(at: seconds(0))
+    let ticketAsked = reuse.ticketIfDue(at: seconds(0))
     let ticket = try #require(ticketAsked)
     reuse.receive(try someMask(), ticket: ticket)
 
     reuse.reset()
 
     #expect(reuse.mask == nil)
-    #expect(reuse.ask(at: seconds(0.001)) != nil)
+    #expect(reuse.ticketIfDue(at: seconds(0.001)) != nil)
   }
 
   @Test func maskAskedForBeforeAFlipIsIgnored() throws {
     var reuse = LiveMaskReuse()
-    let ticketAsked = reuse.ask(at: seconds(0))
+    let ticketAsked = reuse.ticketIfDue(at: seconds(0))
     let ticket = try #require(ticketAsked)
     reuse.reset()
 

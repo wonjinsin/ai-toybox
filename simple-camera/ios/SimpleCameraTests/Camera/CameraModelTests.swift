@@ -424,6 +424,18 @@ struct CameraModelTests {
     #expect(!model.isComparing)
   }
 
+  /// The compare button leaves with the camera, and a press it can no longer end must not stick.
+  @Test func stoppingTheCameraEndsCompare() async {
+    let model = makeModel()
+    await model.startCamera()
+    model.beginComparing()
+
+    model.stopCamera()
+    await model.waitForSession()
+
+    #expect(!model.isComparing)
+  }
+
   // MARK: Method thumbnails
 
   @Test func liveSnapshotsBecomeMethodThumbnails() async throws {

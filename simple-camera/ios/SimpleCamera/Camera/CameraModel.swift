@@ -105,6 +105,8 @@ final class CameraModel {
 
   /// Stops the camera while the editor covers it.
   func stopCamera() {
+    // The compare button goes with the camera, so a press held on it could never end.
+    isComparing = false
     enqueueSessionCall { [self] in
       await cameraSession.stop()
       // Set here, after any start still in the queue: the permission screen stays as it is,

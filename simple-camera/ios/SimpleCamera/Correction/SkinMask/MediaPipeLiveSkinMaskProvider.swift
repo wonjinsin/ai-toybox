@@ -14,6 +14,8 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
 
   private let bundle: Bundle
   private let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.live-mask")
+  /// Builds masks on the CPU apart from `queue`, so a frame being sent never waits for one.
+  private let buildQueue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.live-mask-build")
   private let context = CIContext()
   /// Loaded on the first frame so the app still opens when model files are missing.
   private var tasks: MediaPipeTasks?
@@ -74,14 +76,16 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
     }
     // Older frames still waiting were dropped by one of the tasks and will never complete.
     pending = pending.filter { $0.key > timestamp }
-    let mask: SkinMask?
-    do {
-      mask = try SkinMaskBuilder.mask(
-        faces: faces, segmentation: segmentation, width: frame.width, height: frame.height)
-    } catch {
-      return
+    buildQueue.async {
+      let mask: SkinMask?
+      do {
+        mask = try SkinMaskBuilder.mask(
+          faces: faces, segmentation: segmentation, width: frame.width, height: frame.height)
+      } catch {
+        return
+      }
+      frame.answer(mask)
     }
-    frame.answer(mask)
   }
 
   /// The frame shrunk to `analysisSize` on its longest side, as a CPU image MediaPipe reads.

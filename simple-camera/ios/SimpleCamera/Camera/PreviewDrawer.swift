@@ -12,7 +12,9 @@ final class PreviewDrawer: NSObject, MTKViewDelegate {
   /// True while compare is held: draw the frame as shot instead of as corrected.
   var showsOriginal = false
 
+  /// `nil` without Metal, like `device`; nothing is drawn then.
   private let commandQueue: (any MTLCommandQueue)?
+  /// `nil` without Metal, like `device`; nothing is drawn then.
   private let context: CIContext?
   /// The picture drawn last, so an unchanged one isn't drawn again every tick. `nil` before the
   /// first draw and after a size change.

@@ -49,7 +49,8 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 1. 참조 방향은 화면(App, Edit, Camera, Permission) → Correction, Photos → Shared다.
    Correction과 Photos는 화면 폴더의 타입을 쓰지 않는다. 한 모듈이라 컴파일러가 막지
    못하므로 리뷰에서 확인한다.
-2. MediaPipe는 `SkinMaskProvider` 뒤에만 있다. Metal 단계는 마스크를 입력으로 받는다.
+2. MediaPipe는 `SkinMaskProvider`(정지 사진)와 `LiveSkinMaskProvider`(실시간) 뒤에만 있다. Metal 단계는
+   마스크를 입력으로 받는다.
 3. 앨범 편집과 촬영은 `CorrectionPipeline` 하나를 같이 쓴다. 경로를 따로 만들지 않는다.
 4. 객체 구성은 `App/`에서만 한다. 싱글턴, `static let shared`, DI 컨테이너를 만들지 않는다.
 5. Swift 6 언어 모드, 기본 격리 MainActor. 무거운 이미지 작업은 nonisolated 타입의

@@ -48,6 +48,8 @@ nonisolated final class ClassicFrameRenderer {
       let targetTexture = CVMetalTextureGetTexture(target),
       let commandBuffer = kernels.queue.makeCommandBuffer()
     else { throw AppError(.renderFailed) }
+    // Same colour space tags as the camera frame, so outside the mask it draws like the original.
+    CVBufferPropagateAttachments(frame, output)
 
     var params = ClassicCorrector.ClassicParams(recipe: recipe, width: width, height: height)
     let pass = ClassicCorrector.PassEncoder(

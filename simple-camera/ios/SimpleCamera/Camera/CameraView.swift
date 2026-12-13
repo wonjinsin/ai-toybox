@@ -63,12 +63,6 @@ struct CameraView: View {
           }
         }
         .clipped()
-        .overlay(alignment: .top) {
-          if model.isComparing {
-            OriginalBadge()
-              .padding(.top, Size.badgeTop)
-          }
-        }
         // The frame takes its full 3:4 height first; the sheet gets what is left.
         .layoutPriority(1)
         .accessibilityElement()
@@ -90,6 +84,13 @@ struct CameraView: View {
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
+    // Outside the safe-area escape, so the badge sits just below the status bar on any device.
+    .overlay(alignment: .top) {
+      if model.isComparing {
+        OriginalBadge()
+          .padding(.top, Spacing.sm)
+      }
+    }
   }
 
   private var sheet: some View {
@@ -132,8 +133,6 @@ struct CameraView: View {
 
 /// Component sizes from DESIGN.md `components`, in points.
 private enum Size {
-  /// design/camera-compare.html: the badge sits below the status bar, over the photo.
-  static let badgeTop: CGFloat = 61
   static let captureRow: CGFloat = 92
   static let albumThumb: CGFloat = 48
   static let roundButton: CGFloat = 48

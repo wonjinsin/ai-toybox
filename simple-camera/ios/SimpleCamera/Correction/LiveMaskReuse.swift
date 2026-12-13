@@ -15,9 +15,9 @@ nonisolated struct LiveMaskReuse {
   /// Bumped by every reset, so answers to asks from before it are thrown away.
   private var generation = 0
 
-  /// A ticket when the frame at `time` should go for a new mask; `nil` while the last mask is
-  /// still fresh.
-  mutating func ask(at time: CMTime) -> Int? {
+  /// A ticket when a new mask is due and the frame at `time` should go for it; `nil` while the
+  /// last mask is still fresh. Hand the ticket back with the answer.
+  mutating func ticketIfDue(at time: CMTime) -> Int? {
     if let lastAsked, time - lastAsked < Self.interval { return nil }
     lastAsked = time
     return generation
@@ -29,8 +29,8 @@ nonisolated struct LiveMaskReuse {
     self.mask = mask
   }
 
-  /// Forgets the mask and the timing, so the next frame asks at once. Used after a camera flip
-  /// or a restart, when the skin is no longer where the old mask says.
+  /// Forgets the mask and the timing, so the next frame asks at once. Used after a camera flip,
+  /// a stop or a method change, when the skin may no longer be where the old mask says.
   mutating func reset() {
     mask = nil
     lastAsked = nil
