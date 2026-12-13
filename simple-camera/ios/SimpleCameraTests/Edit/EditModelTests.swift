@@ -183,10 +183,9 @@ struct EditModelTests {
     #expect(await provider.requestedSizes.last == CGSize(width: 2400, height: 1800))
   }
 
-  @Test func savedPhotoIsSmoothedWhereTheMaskIsSkin() async throws {
-    let (width, height) = (64, 48)
-    let image = try noisyImage(width: width, height: height)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
+  @Test func savedPhotoIsTheClassicResultOfTheOriginal() async throws {
+    let image = try noisyImage(width: 64, height: 48)
+    let mask = SkinMask(image: try halfMask(width: 64, height: 48))
     let saver = RecordingPhotoSaver()
     let model = makeModel(
       saver: saver, photo: PickedPhoto(image: image, screenCopy: image, thumbnail: image),
@@ -195,10 +194,9 @@ struct EditModelTests {
     await model.save()
 
     let saved = try #require(await saver.savedPhotos.first)
-    let skin = (width / 2 + 2)..<(width - 2)
-    let before = redVariance(try rgbaPixels(of: image), width: width, columns: skin)
-    let after = redVariance(try rgbaPixels(of: saved), width: width, columns: skin)
-    #expect(after < before / 2)
+    let expected = try await ClassicCorrector(recipe: .standard).render(image, mask: mask)
+    #expect(try rgbaPixels(of: saved) == rgbaPixels(of: expected))
+    #expect(try rgbaPixels(of: saved) != rgbaPixels(of: image))
   }
 
   @Test func changingTheMethodAfterSavingEnablesSaveAgain() async {

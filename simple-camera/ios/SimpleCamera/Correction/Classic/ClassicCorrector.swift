@@ -23,6 +23,8 @@ nonisolated final class ClassicCorrector: Sendable {
       let photoBuffer = kernels.device.makeBuffer(
         length: pixelCount * 4, options: .storageModeShared),
       let maskBuffer = kernels.device.makeBuffer(length: pixelCount, options: .storageModeShared),
+      let correctedBuffer = kernels.device.makeBuffer(
+        length: pixelCount * 4, options: .storageModePrivate),
       let rowMeans = kernels.device.makeBuffer(
         length: pixelCount * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate),
       let photoContext = Self.rgbaContext(drawing: photo, into: photoBuffer),
@@ -32,10 +34,11 @@ nonisolated final class ClassicCorrector: Sendable {
     }
     try Task.checkCancellation()
 
-    var params = SmoothingParams(
+    var params = ClassicParams(
       width: UInt32(width), height: UInt32(height),
       radius: Int32(max(1, (Double(min(width, height)) * recipe.smoothingRadius).rounded())),
-      epsilon: recipe.smoothingEpsilon)
+      epsilon: recipe.smoothingEpsilon, textureAmount: recipe.textureAmount,
+      whitening: recipe.whitening, sharpenAmount: recipe.sharpenAmount)
     guard let commandBuffer = kernels.queue.makeCommandBuffer(),
       let horizontal = commandBuffer.makeComputeCommandEncoder()
     else {
@@ -44,20 +47,41 @@ nonisolated final class ClassicCorrector: Sendable {
     horizontal.setComputePipelineState(kernels.horizontal)
     horizontal.setBuffer(photoBuffer, offset: 0, index: 0)
     horizontal.setBuffer(rowMeans, offset: 0, index: 1)
-    horizontal.setBytes(&params, length: MemoryLayout<SmoothingParams>.stride, index: 2)
+    horizontal.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 2)
     Self.dispatch(kernels.horizontal, on: horizontal, width: width, height: height)
     horizontal.endEncoding()
 
-    guard let vertical = commandBuffer.makeComputeCommandEncoder() else {
+    guard let skin = commandBuffer.makeComputeCommandEncoder() else {
       throw AppError(.renderFailed)
     }
-    vertical.setComputePipelineState(kernels.vertical)
-    vertical.setBuffer(photoBuffer, offset: 0, index: 0)
-    vertical.setBuffer(rowMeans, offset: 0, index: 1)
-    vertical.setBuffer(maskBuffer, offset: 0, index: 2)
-    vertical.setBytes(&params, length: MemoryLayout<SmoothingParams>.stride, index: 3)
-    Self.dispatch(kernels.vertical, on: vertical, width: width, height: height)
-    vertical.endEncoding()
+    skin.setComputePipelineState(kernels.skin)
+    skin.setBuffer(photoBuffer, offset: 0, index: 0)
+    skin.setBuffer(rowMeans, offset: 0, index: 1)
+    skin.setBuffer(maskBuffer, offset: 0, index: 2)
+    skin.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 3)
+    skin.setBuffer(correctedBuffer, offset: 0, index: 4)
+    Self.dispatch(kernels.skin, on: skin, width: width, height: height)
+    skin.endEncoding()
+
+    guard let sharpen = commandBuffer.makeComputeCommandEncoder() else {
+      throw AppError(.renderFailed)
+    }
+    sharpen.setComputePipelineState(kernels.sharpen)
+    sharpen.setBuffer(photoBuffer, offset: 0, index: 0)
+    sharpen.setBuffer(maskBuffer, offset: 0, index: 1)
+    sharpen.setBytes(&params, length: MemoryLayout<ClassicParams>.stride, index: 2)
+    sharpen.setBuffer(correctedBuffer, offset: 0, index: 3)
+    Self.dispatch(kernels.sharpen, on: sharpen, width: width, height: height)
+    sharpen.endEncoding()
+
+    // The CGContext reads photoBuffer, so the result is copied back into it.
+    guard let copyBack = commandBuffer.makeBlitCommandEncoder() else {
+      throw AppError(.renderFailed)
+    }
+    copyBack.copy(
+      from: correctedBuffer, sourceOffset: 0, to: photoBuffer, destinationOffset: 0,
+      size: pixelCount * 4)
+    copyBack.endEncoding()
 
     try await Self.run(commandBuffer)
     // The context reads photoBuffer's memory but does not retain the buffer.
@@ -129,12 +153,15 @@ nonisolated final class ClassicCorrector: Sendable {
 }
 
 extension ClassicCorrector {
-  /// Must match `SmoothingParams` in ClassicSmoothing.metal field for field.
-  nonisolated fileprivate struct SmoothingParams {
+  /// Must match `ClassicParams` in ClassicCorrector.metal field for field.
+  nonisolated fileprivate struct ClassicParams {
     var width: UInt32
     var height: UInt32
     var radius: Int32
     var epsilon: Float
+    var textureAmount: Float
+    var whitening: Float
+    var sharpenAmount: Float
   }
 
   /// Metal state built once; creating pipelines per render would cost milliseconds each time.
@@ -142,21 +169,25 @@ extension ClassicCorrector {
     let device: any MTLDevice
     let queue: any MTLCommandQueue
     let horizontal: any MTLComputePipelineState
-    let vertical: any MTLComputePipelineState
+    let skin: any MTLComputePipelineState
+    let sharpen: any MTLComputePipelineState
 
     init?() {
       guard let device = MTLCreateSystemDefaultDevice(),
         let queue = device.makeCommandQueue(),
         let library = try? device.makeDefaultLibrary(bundle: Bundle(for: ClassicCorrector.self)),
         let horizontalFunction = library.makeFunction(name: "smoothHorizontal"),
-        let verticalFunction = library.makeFunction(name: "smoothVerticalAndBlend"),
+        let skinFunction = library.makeFunction(name: "correctSkin"),
+        let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
-        let vertical = try? device.makeComputePipelineState(function: verticalFunction)
+        let skin = try? device.makeComputePipelineState(function: skinFunction),
+        let sharpen = try? device.makeComputePipelineState(function: sharpenFunction)
       else { return nil }
       self.device = device
       self.queue = queue
       self.horizontal = horizontal
-      self.vertical = vertical
+      self.skin = skin
+      self.sharpen = sharpen
     }
   }
 }
