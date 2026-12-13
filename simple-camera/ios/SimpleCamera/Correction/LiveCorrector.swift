@@ -1,0 +1,54 @@
+import CoreMedia
+import CoreVideo
+import Foundation
+
+/// Corrects live camera frames for the preview with the chosen method. Masks come from a live
+/// provider and are reused between asks (`LiveMaskReuse`); the passes are the photo path's.
+/// Frames arrive one at a time on the camera's frame queue; the other calls may come from any
+/// thread.
+nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touched only on `queue`.
+  private let skinMaskProvider: any LiveSkinMaskProvider
+  private let renderer: ClassicFrameRenderer
+  private let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.live-correction")
+  private var method = CorrectionMethod.defaultMethod
+  private var reuse = LiveMaskReuse()
+
+  init(skinMaskProvider: any LiveSkinMaskProvider, recipe: ClassicRecipe) {
+    self.skinMaskProvider = skinMaskProvider
+    renderer = ClassicFrameRenderer(recipe: recipe)
+  }
+
+  /// The method later frames are corrected with.
+  func select(_ method: CorrectionMethod) {
+    queue.async { self.method = method }
+  }
+
+  /// Drops the current mask, for when the camera flips or restarts and skin has moved.
+  func forgetMask() {
+    queue.async { self.reuse.reset() }
+  }
+
+  /// The picture to show for `frame`: corrected when the method is classic and the last mask
+  /// found a face, otherwise `frame` itself. Waits for the GPU, so late frames are dropped by
+  /// the camera rather than queued.
+  func correct(_ frame: CVPixelBuffer, at time: CMTime) -> CVPixelBuffer {
+    queue.sync {
+      guard method == .classic else { return frame }
+      if let ticket = reuse.ask(at: time) {
+        askForMask(frame, at: time, ticket: ticket)
+      }
+      guard let mask = reuse.mask else { return frame }
+      // A frame that fails to render is shown plain; the next one tries again.
+      return (try? renderer.render(frame, mask: mask)) ?? frame
+    }
+  }
+
+  private func askForMask(_ frame: CVPixelBuffer, at time: CMTime, ticket: Int) {
+    let milliseconds = Int(time.seconds * 1000)
+    // A frame that can't be sent (models missing) leaves the preview plain; the same cause
+    // shows as an error when a photo is taken, so it isn't reported here every frame.
+    try? skinMaskProvider.send(frame, timestampInMilliseconds: milliseconds) { [weak self] mask in
+      self?.queue.async { self?.reuse.receive(mask, ticket: ticket) }
+    }
+  }
+}
