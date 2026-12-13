@@ -7,6 +7,7 @@ struct CameraView: View {
   let model: CameraModel
 
   @State private var pickedItem: PhotosPickerItem?
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     // Swapped in place rather than shown as a full-screen cover: on iOS 26 and 27 the cover
@@ -18,6 +19,10 @@ struct CameraView: View {
         // Runs again when the editor closes, so the camera comes back after it.
         .task { await model.startCamera() }
         .onDisappear(perform: model.stopCamera)
+        .onChange(of: scenePhase) { _, phase in
+          // Coming back from Settings: access may have been allowed there.
+          if phase == .active { Task { await model.recheckAccess() } }
+        }
         .onChange(of: pickedItem) { _, item in
           guard let item else { return }
           pickedItem = nil

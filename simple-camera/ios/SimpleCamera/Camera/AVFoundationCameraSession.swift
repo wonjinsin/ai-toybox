@@ -2,7 +2,7 @@ import AVFoundation
 
 /// The real camera. Configuration, start, stop and switching all run on `queue`, never on the
 /// main thread, because `startRunning()` blocks until the camera is up.
-nonisolated final class CaptureSession: CameraSession,
+nonisolated final class AVFoundationCameraSession: CameraSession,
   @unchecked Sendable  // `input` changes only on `queue`; `session` itself is a constant.
 {
   private let session = AVCaptureSession()
@@ -20,14 +20,14 @@ nonisolated final class CaptureSession: CameraSession,
 
   func start(_ position: CameraPosition) async -> Bool {
     await onQueue {
-      guard self.use(position) else { return false }
+      guard self.useCamera(at: position) else { return false }
       self.session.startRunning()
       return true
     }
   }
 
-  func switchTo(_ position: CameraPosition) async {
-    _ = await onQueue { self.use(position) }
+  func switchCamera(to position: CameraPosition) async -> Bool {
+    await onQueue { self.useCamera(at: position) }
   }
 
   func stop() async {
@@ -42,7 +42,7 @@ nonisolated final class CaptureSession: CameraSession,
 
   /// Puts the camera at `position` into the session. Runs on `queue`.
   /// `false` leaves the session as it was: there is no usable camera at `position`.
-  private func use(_ position: CameraPosition) -> Bool {
+  private func useCamera(at position: CameraPosition) -> Bool {
     if input?.device.position == position.devicePosition { return true }
     guard
       let device = AVCaptureDevice.default(

@@ -148,11 +148,13 @@ final class EditModel {
   지금 미리보기는 `AVCaptureVideoPreviewLayer`(`.resizeAspectFill`, 세션 preset `.photo`)이고,
   보정을 얹는 Metal 미리보기는 Task 7에서 바꾼다.
 - 세션 구성·시작·정지는 메인 스레드 밖에서 한다(concurrency.md). `CameraModel`은 `CameraSession`
-  프로토콜만 알고, 실제 구현은 `CaptureSession`, 테스트 대역은 `RecordingCameraSession`이다.
+  프로토콜만 알고, 실제 구현은 `AVFoundationCameraSession`, 테스트 대역은 `RecordingCameraSession`이다.
 - `CameraModel.cameraStatus`가 화면을 정한다: `denied`면 권한 없음 화면, `running`이면 미리보기,
-  `unavailable`(카메라 없음, 시뮬레이터)이면 빈 틀을 알림 없이 둔다. 전환은 `running`일 때만 된다.
+  `unavailable`(카메라 없음, 시뮬레이터)이면 빈 틀을 알림 없이 둔다. 전환은 `running`일 때만 되고,
+  전환에 실패하면 지금 카메라를 그대로 기억한다.
 - 권한 거부는 오류 알림이 아니라 권한 없음 화면 상태다. "앨범 사진 보정하기"는 카메라 화면 앨범
   버튼과 같은 `PhotosPicker` 선택값을 써서 같은 편집 경로로 간다.
-- 편집 화면이 열리면 카메라를 멈추고, 닫히면 권한을 다시 확인한 뒤 켠다.
+- 편집 화면이 열리면 카메라를 멈추고, 닫히면 권한을 다시 확인한 뒤 켠다. 권한 없음 화면에서 앱이
+  다시 앞으로 오면(`scenePhase` `.active`) 권한을 다시 확인한다. 설정에서 허용하고 돌아온 경우다.
 - 마지막에 쓴 카메라(전면·후면)는 `Camera/CameraPositionStore`가 기억한다(키 `camera.position`,
   모르는 값은 후면).

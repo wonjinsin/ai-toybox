@@ -144,4 +144,52 @@ struct CameraModelTests {
     #expect(await session.stops == 1)
     #expect(model.cameraStatus == .idle)
   }
+
+  @Test func flippingTwiceComesBackToTheFirstCamera() async {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+
+    model.flipCamera()
+    model.flipCamera()
+    await model.waitForSession()
+
+    #expect(await session.switchedPositions == [.front, .back])
+    #expect(model.cameraPosition == .back)
+    #expect(cameraPositionStore.load() == .back)
+  }
+
+  @Test func failedFlipKeepsAndRemembersTheCurrentCamera() async {
+    let model = makeModel(cameraSession: RecordingCameraSession(canSwitch: false))
+    await model.startCamera()
+
+    model.flipCamera()
+    await model.waitForSession()
+
+    #expect(model.cameraPosition == .back)
+    #expect(cameraPositionStore.load() == .back)
+  }
+
+  @Test func stoppingWhileTheCameraStartsEndsStopped() async {
+    let session = RecordingCameraSession()
+    let model = makeModel(cameraSession: session)
+    await session.onNextStart { model.stopCamera() }
+
+    await model.startCamera()
+    await model.waitForSession()
+
+    #expect(await session.stops == 1)
+    #expect(model.cameraStatus == .idle)
+  }
+
+  @Test func accessAllowedInSettingsStartsTheCameraOnReturn() async {
+    let session = RecordingCameraSession(grantsAccess: false)
+    let model = makeModel(cameraSession: session)
+    await model.startCamera()
+
+    await session.grantAccess()
+    await model.recheckAccess()
+
+    #expect(model.cameraStatus == .running)
+  }
 }

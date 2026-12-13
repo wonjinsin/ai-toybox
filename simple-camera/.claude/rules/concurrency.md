@@ -51,9 +51,10 @@ paths:
 ## 카메라와 실시간 경로
 
 - `AVCaptureSession` 구성·시작·정지는 전용 직렬 큐에서 한다. 메인 스레드에서 `startRunning()`을
-  부르지 않는다(`CaptureSession`, 큐에서만 만지는 상태라 `@unchecked Sendable`).
+  부르지 않는다(`AVFoundationCameraSession`, 큐에서만 만지는 상태라 `@unchecked Sendable`).
 - 시작·전환·정지 호출은 `CameraModel`이 앞 호출을 기다린 뒤 넘긴다(`sessionTask`). 편집 화면을
-  열고 닫거나 전환을 빠르게 눌러도 세션이 받는 순서가 화면이 요청한 순서와 같다.
+  열고 닫거나 전환을 빠르게 눌러도 세션이 받는 순서가 화면이 요청한 순서와 같다. 그 호출에 따른
+  상태(`cameraStatus`, `cameraPosition`)도 같은 큐 안에서 호출이 끝난 뒤 바꾼다.
 - 프레임은 전용 큐에서 받아 처리하고, 처리 중이면 새 프레임은 버린다(지연보다 최신 프레임).
 - 미리보기에서는 직전 마스크를 다시 써도 된다. 재사용 간격은 상수 하나로 둔다(plan Task 7).
 - 프레임마다 로그를 쓰지 않는다. 시간 측정은 `OSSignposter` 구간으로 한다(errors-logging.md).

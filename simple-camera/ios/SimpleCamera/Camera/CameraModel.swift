@@ -66,20 +66,36 @@ final class CameraModel {
     cameraSession.connect(preview)
   }
 
-  /// Switches between the front and back camera and remembers the choice.
+  /// Switches between the front and back camera and remembers the camera it switched to.
   func flipCamera() {
     guard cameraStatus == .running else { return }
-    let position: CameraPosition = cameraPosition == .back ? .front : .back
-    cameraPosition = position
-    cameraPositionStore.save(position)
-    enqueueSessionCall { [cameraSession] in await cameraSession.switchTo(position) }
+    enqueueSessionCall { [self] in
+      // Read in the queue, so a second quick tap flips from where the first one landed.
+      let position = cameraPosition.opposite
+      guard await cameraSession.switchCamera(to: position) else {
+        Log.camera.error("camera switch failed")
+        return
+      }
+      cameraPosition = position
+      cameraPositionStore.save(position)
+    }
+  }
+
+  /// Tries again when the app comes back while access is denied, so allowing the camera in
+  /// Settings shows it without a relaunch.
+  func recheckAccess() async {
+    guard cameraStatus == .denied else { return }
+    await startCamera()
   }
 
   /// Stops the camera while the editor covers it.
   func stopCamera() {
-    // The permission screen stays as it is; only a live camera goes back to idle.
-    if cameraStatus == .running { cameraStatus = .idle }
-    enqueueSessionCall { [cameraSession] in await cameraSession.stop() }
+    enqueueSessionCall { [self] in
+      await cameraSession.stop()
+      // Set here, after any start still in the queue: the permission screen stays as it is,
+      // and only a live camera goes back to idle.
+      if cameraStatus == .running { cameraStatus = .idle }
+    }
   }
 
   /// Lets tests await queued session calls without sleeping.

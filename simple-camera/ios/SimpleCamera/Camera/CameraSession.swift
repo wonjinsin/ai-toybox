@@ -8,8 +8,9 @@ nonisolated protocol CameraSession: Sendable {
   /// Starts showing `position`. `false` means there is no usable camera there, as on the
   /// simulator.
   func start(_ position: CameraPosition) async -> Bool
-  /// Moves the running session to `position`.
-  func switchTo(_ position: CameraPosition) async
+  /// Moves the running session to `position`. `false` keeps the current camera: there is no
+  /// usable camera at `position`.
+  func switchCamera(to position: CameraPosition) async -> Bool
   func stop() async
   /// Points a preview layer at the session.
   @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer)

@@ -7,16 +7,19 @@ struct PermissionView: View {
   /// The slashed camera from design/permission.html. There is no `camera.slash` symbol.
   static let glyph = "video.slash"
 
-  /// The same picker selection the camera screen's album button uses.
+  /// The same picker selection the camera screen's album button uses. `nil` while no photo is
+  /// being handed over.
   @Binding var pickedItem: PhotosPickerItem?
   @Environment(\.openURL) private var openURL
+  /// Grows with the glyph, which follows Dynamic Type.
+  @ScaledMetric(relativeTo: .largeTitle) private var glyphCircle: CGFloat = 76
 
   var body: some View {
     VStack(spacing: 0) {
       Image(systemName: Self.glyph)
         .font(.largeTitle)  // 34pt at the default text size.
         .foregroundStyle(Palette.label.color)
-        .frame(width: Size.glyphCircle, height: Size.glyphCircle)
+        .frame(width: glyphCircle, height: glyphCircle)
         .background(Palette.grouped.color, in: Circle())
         .accessibilityHidden(true)
         .padding(.bottom, Spacing.edge)
@@ -67,7 +70,6 @@ private struct AlbumButtonLabel: View {
 
 /// Component sizes from DESIGN.md, in points.
 private enum Size {
-  static let glyphCircle: CGFloat = 76
   static let primaryButton: CGFloat = 50
   static let secondaryButton: CGFloat = 44
 }

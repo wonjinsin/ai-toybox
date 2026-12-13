@@ -14,7 +14,7 @@ final class AppRoot {
     cameraModel = CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore,
       cameraPositionStore: CameraPositionStore(defaults: .standard),
-      cameraSession: CaptureSession()
+      cameraSession: AVFoundationCameraSession()
     ) { photo in
       EditModel(
         photo: photo, pipeline: pipeline, methodStore: methodStore, photoSaver: photoSaver,
