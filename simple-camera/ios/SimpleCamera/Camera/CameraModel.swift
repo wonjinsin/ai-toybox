@@ -30,7 +30,7 @@ final class CameraModel {
   private let cameraSession: any CameraSession
   private let makeEditModel: (PickedPhoto) -> EditModel
   /// The latest session call. Each one waits for the one before, so the session sees them in
-  /// the order the screen asked.
+  /// the order the screen asked. `nil` until the first call is queued.
   private var sessionTask: Task<Void, Never>?
 
   init(

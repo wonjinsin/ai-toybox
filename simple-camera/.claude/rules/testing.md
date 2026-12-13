@@ -26,9 +26,11 @@ paths:
 - 테스트 폴더는 앱 폴더 구조를 그대로 따른다. 고정 입력은 `SimpleCameraTests/Fixtures/`에 두고
   사진 출처는 `Fixtures/CREDITS.md`에 적는다. 실제 지인 얼굴 사진은 넣지 않는다.
 - 대역은 프로토콜마다 작은 actor 하나로 만든다. 결과와 저장 상태를 보고, 호출 횟수는
-  동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다).
+  동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다). 카메라는 `RecordingCameraSession`
+  (권한 거부, 카메라 없음을 init 인자로 고른다)이다.
 - 픽셀 비교 허용 오차는 테스트 안에 이름 있는 상수로 적는다. 8비트 채널 차이 1 이하에서 시작한다.
-- `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`).
+- `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`,
+  `CameraModel.waitForSession`).
 - 작업 도중에 끼어드는 동작은 대역의 훅으로 재현한다(`RecordingPhotoSaver.onNextSave`:
   저장 중에 방식을 고르는 경우).
 - 화면 크기 사본과 원본 크기를 구분하는 테스트는 2048보다 큰 사진을 쓰고, provider가 받은

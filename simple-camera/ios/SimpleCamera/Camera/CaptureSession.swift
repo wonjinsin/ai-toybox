@@ -2,10 +2,12 @@ import AVFoundation
 
 /// The real camera. Configuration, start, stop and switching all run on `queue`, never on the
 /// main thread, because `startRunning()` blocks until the camera is up.
-nonisolated final class CaptureSession: CameraSession, @unchecked Sendable {  // State on `queue`.
+nonisolated final class CaptureSession: CameraSession,
+  @unchecked Sendable  // `input` changes only on `queue`; `session` itself is a constant.
+{
   private let session = AVCaptureSession()
   private let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.session")
-  /// Touched only on `queue`.
+  /// The camera in the session, touched only on `queue`. `nil` until the first camera is added.
   private var input: AVCaptureDeviceInput?
 
   func requestAccess() async -> Bool {
@@ -32,6 +34,8 @@ nonisolated final class CaptureSession: CameraSession, @unchecked Sendable {  //
     await onQueue { self.session.stopRunning() }
   }
 
+  /// Attaching a preview layer on the main thread is the documented pattern; it only reads the
+  /// constant `session`, not the queue's state.
   @MainActor func connect(_ preview: AVCaptureVideoPreviewLayer) {
     preview.session = session
   }
