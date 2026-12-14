@@ -10,13 +10,13 @@ nonisolated final class MediaPipeTasks {
   let faceLandmarker: FaceLandmarker
   let imageSegmenter: ImageSegmenter
 
-  /// Image mode, for still photos. Throws `AppError(.modelMissing)` when a model file is
+  /// Image mode on the CPU, for still photos. Throws `AppError(.modelMissing)` when a model file is
   /// absent, e.g. before `scripts/fetch-models.sh` has run.
   convenience init(bundle: Bundle) throws {
     try self.init(bundle: bundle, runningMode: .image, faceResults: nil, segmentResults: nil)
   }
 
-  /// Live-stream mode, for camera frames. Answers come back through the two handlers on
+  /// Live-stream mode on the GPU, for camera frames. Answers come back through the two handlers on
   /// MediaPipe's own background queues. Throws like `init(bundle:)`.
   convenience init(
     bundle: Bundle, faceResults: @escaping FaceLandmarkerOptions.LiveStreamResultHandler,
@@ -40,8 +40,8 @@ nonisolated final class MediaPipeTasks {
       throw AppError(.modelMissing)
     }
 
-    // Live answers have to keep up with a moving face: on an iPhone 13 the CPU took about 0.24s
-    // per frame, the GPU about 50ms in a short sample. Still photos have time and keep the CPU.
+    // Live answers have to keep up with a moving face, and on an iPhone 13 the CPU answered far
+    // too late for that (concurrency.md). Still photos have time and keep the CPU.
     let delegate: Delegate = runningMode == .liveStream ? .gpu : .cpu
 
     var faceOptions = FaceLandmarkerOptions()

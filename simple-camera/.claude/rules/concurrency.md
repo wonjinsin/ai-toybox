@@ -68,11 +68,14 @@ paths:
 - 미리보기에서는 직전 마스크를 다시 써도 된다. 재사용 간격은 상수 하나로 둔다(plan Task 7).
 - 프레임마다 로그를 쓰지 않는다. 시간 측정은 `OSSignposter` 구간으로 한다(errors-logging.md).
 
-## 실시간 프레임 경로 (임시 구조, 실기기 측정 전)
+## 실시간 프레임 경로 (임시 구조, 실기기 첫 측정 뒤)
 
 Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 측정을 했고(아래), 마스크 지연을 줄인 뒤
-이 절을 결정으로 바꾼다. plan Task 7은 30fps를 못 맞추면 `LiveMaskReuse.interval`을 늘리라고 했지만,
-측정해 보니 그러면 마스크가 얼굴을 더 늦게 따라가고 프레임 비용은 거의 그대로라 그 방법은 쓰지 않는다.
+이 절을 결정으로 바꾼다. spec 위험 절과 plan Task 7은 30fps를 못 맞추면 `LiveMaskReuse.interval`을
+늘리라고 한다. 첫 측정으로 보면 그러면 마스크가 움직이는 얼굴을 더 늦게 따라가고(재사용 구조상 당연한 결과),
+프레임 시간 대부분이 렌더라서(중앙값 17ms 중 15ms) 아끼는 것은 가끔 하는 마스크 요청(분석용 사본 만들기
+포함)뿐이라고 본다. 간격을 바꿔 잰 것은 아니다. 이 대책을 빼는 것은 spec을 바꾸는 일이라 사용자 결정을
+기다린다(2026-12-14).
 
 - 비디오 출력은 하나다. `VideoFrameRouter`가 유일한 델리게이트이고, 직렬 프레임 큐 하나에서
   `SnapshotMaker.take`와 `LiveCorrector.correct`를 차례로 부른다. 출력을 둘 두면 `hardwareCost`를
@@ -97,7 +100,8 @@ Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 
   최신 쌍만 두므로 화면이 느리면 프레임을 건너뛴다. MainActor `PreviewDrawer`(`MTKViewDelegate`)가
   화면 주기마다 최신 쌍을 그리고, 이미 그린 그림은 다시 그리지 않는다.
 - 시간은 `Log.signposter`(Points of Interest) 구간으로 잰다: `correct frame`(프레임 하나 보정, 메시지에
-  프레임 크기), `render frame`, `live mask`(마스크 요청에서 답까지, MediaPipe가 버린 요청은 끝나지 않음),
+  프레임 크기), `render frame`, `live mask`(마스크 요청에서 답까지. 보내기 실패, MediaPipe나
+  provider가 버린 프레임, 마스크 만들기 실패처럼 답이 없는 요청은 끝나지 않아, 시간은 답이 온 요청만의 값이다),
   `build live mask`, 이벤트 `dropped frame`. Instruments Time Profiler 템플릿에 Points of Interest를 더해
   전체 프로세스로 기록한다(앱 하나에 붙이는 방식은 Release 빌드를 찾지 못했다).
 - 첫 측정(2026-12-14, iPhone 13, iOS 27.2.1, Release, 전면 카메라, 실내 조명, 썸네일 갱신 중, 32초):
@@ -105,8 +109,10 @@ Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 
   10% 41ms, `render frame` 15ms·37ms, `live mask` 238ms·303ms, `build live mask` 5ms. 마스크가 약 0.24초
   늦게 와서 움직이는 얼굴에서 보정 영역이 밀려 보인다(사용자 확인). 렌더 상위 10%는 30fps 예산 33ms를 넘는다.
 - 그래서 실시간 모드의 두 MediaPipe 작업은 GPU delegate로 돈다(`MediaPipeTasks`, 정지 사진은 CPU 그대로).
-  같은 날 GPU로 잰 것은 연결이 끊겨 0.6초, 마스크 4개뿐이다: `live mask` 약 50ms, 얼굴 약 38ms, 피부 분할
-  약 45ms(방향만 본 값이다). 첫 GPU 준비는 iPhone 13에서 0.5초 안이고, 시뮬레이터에서는 14초쯤 걸려
-  실시간 실제 모델 테스트가 느리다(1분 제한 안).
-- 아직 모르는 것: GPU에서 충분히 긴 측정, 밝은 곳 30fps, 렌더와 GPU를 나눠 쓸 때 부하, 프레임 버퍼를 잡아
-  두는 수.
+  같은 날 GPU로 잰 것은 연결이 끊겨 0.6초, 마스크 4개뿐이라 방향만 본 값이다: `live mask` 약 50ms. 두 작업을
+  따로 잰 얼굴 약 38ms, 피부 분할 약 45ms는 커밋하지 않은 일회용 구간에서 나왔다. 첫 GPU 준비는 실시간 실제
+  모델 테스트(`liveFrameOfAPortraitGetsASkinMask`, 모델 준비 포함) 시간으로 보면 iPhone 13에서 0.5초,
+  시뮬레이터에서 14초다(CPU일 때 0.4초 안). 시뮬레이터 테스트가 느리지만 1분 제한 안이다.
+- 아직 모르는 것: GPU에서 충분히 긴 측정, 렌더와 GPU를 나눠 쓸 때 부하, 30fps. 첫 측정에서 카메라가
+  22fps로 보낸 이유(조명인지, 프레임 길이를 정하지 않은 기본값인지. 세션은 `activeVideoMinFrameDuration`을
+  건드리지 않는다)도 모른다. 프레임 버퍼를 잡아 두는 수도 모른다.

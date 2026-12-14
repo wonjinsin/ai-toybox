@@ -4,8 +4,9 @@ import CoreMedia
 /// between asks it reuses the last one, which the spec allows for speed; saved photos always
 /// get a fresh mask.
 nonisolated struct LiveMaskReuse {
-  /// How long one mask is reused. Raising it makes the mask trail a moving face for longer and
-  /// barely changes the cost of a frame (measured on an iPhone 13), so it is no frame-rate fix.
+  /// How long one mask is reused. A longer interval makes the mask trail a moving face for
+  /// longer, and since rendering takes most of a frame's time it would save little (inferred
+  /// from one device run, not measured at other intervals; concurrency.md).
   static let interval = CMTime(value: 100, timescale: 1000)
 
   /// The mask to draw frames with. `nil` until one arrives, or when the last frame asked about

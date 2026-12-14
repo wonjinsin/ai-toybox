@@ -33,7 +33,8 @@ nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSamp
     preview.store(.init(original: frame, shown: liveCorrector.correct(frame, at: time)))
   }
 
-  /// Counted in Instruments: a late frame here means correcting took too long.
+  /// Counted in Instruments, to tell frames the app lost (late, or out of buffers) from a camera
+  /// that simply sent fewer.
   func captureOutput(
     _ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer,
     from connection: AVCaptureConnection

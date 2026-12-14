@@ -61,4 +61,6 @@ nonisolated struct AppError: Error, Sendable, Equatable {
   곳은 썸네일과 같다.
 - 남기는 값: `code.rawValue`, `causeType`. 사용자 사진에서 나온 값과 경로는 남기지 않는다.
   보간 값이 사용자 정보일 수 있으면 `privacy: .private`를 붙인다.
-- 성능 측정은 로그가 아니라 `OSSignposter` 구간으로 한다(프레임 처리, 촬영 보정, 저장).
+- 성능 측정은 로그가 아니라 `OSSignposter` 구간으로 한다(프레임 처리, 촬영 보정, 저장). 구간은
+  `Log.signposter`(Points of Interest)에 남긴다. 지금은 실시간 프레임 경로에만 있고(concurrency.md),
+  촬영 보정과 저장 구간은 아직 없다.

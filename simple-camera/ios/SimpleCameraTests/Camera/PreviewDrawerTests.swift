@@ -17,7 +17,7 @@ struct PreviewDrawerTests {
     let drawer = PreviewDrawer()
     let device = try #require(drawer.device)
     let queue = try #require(device.makeCommandQueue())
-    let drawable = try #require(layerDrawable(width: 30, height: 40, device: device))
+    let drawable = try layerDrawable(width: 30, height: 40, device: device)
     let commandBuffer = try #require(queue.makeCommandBuffer())
 
     drawer.draw(frame, into: drawable.texture, commandBuffer: commandBuffer)
@@ -44,15 +44,15 @@ struct PreviewDrawerTests {
   }
 
   /// A drawable from a Metal layer, the kind of target `MTKView` hands the drawer.
-  private func layerDrawable(width: Int, height: Int, device: any MTLDevice)
-    -> (any CAMetalDrawable)?
+  private func layerDrawable(width: Int, height: Int, device: any MTLDevice) throws
+    -> any CAMetalDrawable
   {
     let layer = CAMetalLayer()
     layer.device = device
     layer.pixelFormat = .bgra8Unorm
     layer.framebufferOnly = false
     layer.drawableSize = CGSize(width: width, height: height)
-    return layer.nextDrawable()
+    return try #require(layer.nextDrawable())
   }
 
   /// Red channel of a BGRA texture at (x, y), row 0 at the top. Copied through a shared texture

@@ -100,7 +100,8 @@ nonisolated final class CorrectionPipeline: Sendable {
 - classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
 
 ## MediaPipe와 Metal 구현
-- 정지 사진은 running mode `.image`, 실시간은 `.liveStream`이다. 모델은 번들에서 읽는다.
+- 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는
+  움직이는 얼굴을 따라가지 못해 GPU로 돌린다(concurrency.md 첫 측정). 모델은 번들에서 읽는다.
 - MediaPipe 호출은 쓰기 전에 공식 문서(Context7 `/websites/developers_google_edge_mediapipe`)로
   확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 `SkinMask/` 밖으로 내보내지 않는다
   (provider와 `SkinMaskBuilder`만 다룬다).

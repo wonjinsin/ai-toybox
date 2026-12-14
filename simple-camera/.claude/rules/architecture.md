@@ -93,10 +93,15 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
   저장 범위가 같은지는 실기기 확인 전이다(screens.md 카메라 절).
 - 2026-12-14 Task 7: 실시간 보정(`LiveCorrector`, MediaPipe `.liveStream`, `ClassicFrameRenderer`)과
   Metal 미리보기를 만들었다. 실시간 마스크는 실제 모델로, 프레임 렌더와 그리기 방향은 고정 이미지로
-  시뮬레이터에서 확인했다. 대역 세션으로 카메라 화면을 그려 재 보니 비교 버튼은 목업과 같은 자리
-  (오른쪽 24pt, 아래 16pt)이고, '원본' 배지는 안전 영역 위 + `Spacing.sm`(iPhone 17 Pro에서 70pt)이다
+  시뮬레이터에서 확인했다(그리기 방향 테스트는 화면과 다른 텍스처에 그려서 틀렸다, 아래 실기기 줄).
+  대역 세션으로 카메라 화면을 그려 재 보니 비교 버튼은 목업과 같은 자리(오른쪽 24pt, 아래 16pt)이고, '원본' 배지는 안전 영역 위 + `Spacing.sm`(iPhone 17 Pro에서 70pt)이다
   (앱을 그냥 켜면 카메라가 없어 나오지 않는다). 30fps와 실제 카메라 프레임의 보정·원본 전환은
   실기기 확인 전이다.
 - 2026-12-14 Task 7 리뷰: 증분 빌드는 다시 컴파일한 파일의 경고만 보여 줘서, 앞 단계에서 생긴 Swift 6
   캡처 경고 7개를 놓쳤다. clean build로 0개를 확인했다(style.md 포맷과 검사).
+- 2026-12-14 실기기(iPhone 13, iOS 27.2.1): 미리보기가 위아래로 뒤집혀 나왔다. Core Image가 레이어
+  drawable과 픽셀 버퍼 텍스처에 위아래를 반대로 쓰는데 테스트가 픽셀 버퍼에 그렸다. 뒤집기를 빼고 테스트를
+  drawable에 그리게 바꿨고, 사용자가 똑바로 보이는 것을 확인했다(screens.md). `OSSignposter` 첫 측정과
+  실시간 MediaPipe GPU 전환은 concurrency.md에 있다. 전면 미러링과 저장 범위 = 미리보기 범위는 아직 실기기에서
+  보지 않았다.
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).
