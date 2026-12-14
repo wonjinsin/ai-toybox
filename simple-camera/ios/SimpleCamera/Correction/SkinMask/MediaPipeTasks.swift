@@ -40,8 +40,13 @@ nonisolated final class MediaPipeTasks {
       throw AppError(.modelMissing)
     }
 
+    // Live answers have to keep up with a moving face: on an iPhone 13 the CPU took about 0.24s
+    // per frame, the GPU about 50ms in a short sample. Still photos have time and keep the CPU.
+    let delegate: Delegate = runningMode == .liveStream ? .gpu : .cpu
+
     var faceOptions = FaceLandmarkerOptions()
     faceOptions.baseOptions.modelAssetPath = faceModel
+    faceOptions.baseOptions.delegate = delegate
     faceOptions.runningMode = runningMode
     faceOptions.numFaces = Self.maxFaces
     faceOptions.liveStreamResultHandler = faceResults
@@ -49,6 +54,7 @@ nonisolated final class MediaPipeTasks {
 
     var segmentOptions = ImageSegmenterOptions()
     segmentOptions.baseOptions.modelAssetPath = segmentModel
+    segmentOptions.baseOptions.delegate = delegate
     segmentOptions.runningMode = runningMode
     segmentOptions.liveStreamResultHandler = segmentResults
     imageSegmenter = try ImageSegmenter(options: segmentOptions)
