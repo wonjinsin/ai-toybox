@@ -60,12 +60,10 @@ final class PreviewDrawer: NSObject, MTKViewDelegate {
       by: CGAffineTransform(
         translationX: (bounds.width - scaled.extent.width) / 2 - scaled.extent.minX,
         y: (bounds.height - scaled.extent.height) / 2 - scaled.extent.minY))
-    // Core Image counts y from the bottom and a Metal texture from the top; without this flip
-    // the preview would be upside down.
-    let upright = centered.transformed(
-      by: CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -bounds.height))
+    // No flip: Core Image already writes a layer drawable top-down. A pixel-buffer texture
+    // would come out upside down here (PreviewDrawerTests draws into a drawable for this).
     context.render(
-      upright, to: target, commandBuffer: commandBuffer, bounds: bounds,
+      centered, to: target, commandBuffer: commandBuffer, bounds: bounds,
       colorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
   }
 }

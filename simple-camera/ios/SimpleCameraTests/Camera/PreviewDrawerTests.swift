@@ -1,6 +1,6 @@
 import CoreGraphics
-import CoreVideo
 import Metal
+import QuartzCore
 import Testing
 
 @testable import SimpleCamera
@@ -8,23 +8,23 @@ import Testing
 struct PreviewDrawerTests {
   /// Frames come in already upright and mirrored by the camera connection, so the preview
   /// must draw them as they are: no flip, no mirror, filled and centred like the 3:4 crop.
+  /// The target is a Metal layer drawable, what `MTKView` draws into: Core Image writes it in
+  /// the opposite vertical order from a pixel-buffer texture.
   @Test func frameFillsThePreviewAsDelivered() throws {
     // 20×20 frame, white 5×5 in its top-left. Into 30×40 it scales ×2 and loses 5 columns
     // each side, so the white lands at x 0..<5, y 0..<10.
     let frame = try bgraPixelBuffer(of: imageMarkedTopLeft(side: 20, marker: 5))
-    let target = try bgraPixelBuffer(of: solidImage(width: 30, height: 40, gray: 0))
     let drawer = PreviewDrawer()
     let device = try #require(drawer.device)
-    let commandBuffer = try #require(device.makeCommandQueue()?.makeCommandBuffer())
-    let texture = try #require(writableTexture(of: target, device: device))
-    let metalTexture = try #require(CVMetalTextureGetTexture(texture))
+    let queue = try #require(device.makeCommandQueue())
+    let drawable = try #require(layerDrawable(width: 30, height: 40, device: device))
+    let commandBuffer = try #require(queue.makeCommandBuffer())
 
-    drawer.draw(frame, into: metalTexture, commandBuffer: commandBuffer)
+    drawer.draw(frame, into: drawable.texture, commandBuffer: commandBuffer)
     commandBuffer.commit()
     commandBuffer.waitUntilCompleted()
 
-    let pixels = rgbaPixels(of: target)
-    let red = { (x: Int, y: Int) in pixels[(y * 30 + x) * 4] }
+    let red = try redChannel(of: drawable.texture, queue: queue)
     let white: UInt8 = 200
     #expect(red(2, 2) > white)  // top-left
     #expect(red(2, 36) < white)  // bottom-left: a vertical flip would put it here
@@ -43,16 +43,39 @@ struct PreviewDrawerTests {
     #expect(drawer.picture(for: pair) === original)
   }
 
-  private func writableTexture(of buffer: CVPixelBuffer, device: any MTLDevice) -> CVMetalTexture? {
-    var cache: CVMetalTextureCache?
-    CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &cache)
-    guard let cache else { return nil }
-    var texture: CVMetalTexture?
-    let usage = MTLTextureUsage([.shaderRead, .shaderWrite, .renderTarget]).rawValue
-    CVMetalTextureCacheCreateTextureFromImage(
-      kCFAllocatorDefault, cache, buffer, [kCVMetalTextureUsage: usage] as CFDictionary,
-      .bgra8Unorm, CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &texture)
-    return texture
+  /// A drawable from a Metal layer, the kind of target `MTKView` hands the drawer.
+  private func layerDrawable(width: Int, height: Int, device: any MTLDevice)
+    -> (any CAMetalDrawable)?
+  {
+    let layer = CAMetalLayer()
+    layer.device = device
+    layer.pixelFormat = .bgra8Unorm
+    layer.framebufferOnly = false
+    layer.drawableSize = CGSize(width: width, height: height)
+    return layer.nextDrawable()
+  }
+
+  /// Red channel of a BGRA texture at (x, y), row 0 at the top. Copied through a shared texture
+  /// first, because a drawable's storage isn't promised to be readable from the CPU.
+  private func redChannel(of texture: any MTLTexture, queue: any MTLCommandQueue) throws
+    -> (Int, Int) -> UInt8
+  {
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: texture.width, height: texture.height, mipmapped: false)
+    descriptor.storageMode = .shared
+    let readable = try #require(queue.device.makeTexture(descriptor: descriptor))
+    let commandBuffer = try #require(queue.makeCommandBuffer())
+    let blit = try #require(commandBuffer.makeBlitCommandEncoder())
+    blit.copy(from: texture, to: readable)
+    blit.endEncoding()
+    commandBuffer.commit()
+    commandBuffer.waitUntilCompleted()
+    let width = texture.width
+    var bytes = [UInt8](repeating: 0, count: width * texture.height * 4)
+    readable.getBytes(
+      &bytes, bytesPerRow: width * 4,
+      from: MTLRegionMake2D(0, 0, width, texture.height), mipmapLevel: 0)
+    return { x, y in bytes[(y * width + x) * 4 + 2] }
   }
 
   /// Mid-gray square with a white `marker`-sized block in the top-left corner.

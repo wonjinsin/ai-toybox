@@ -146,8 +146,9 @@ final class EditModel {
 
 - 미리보기는 3:4이고 보이는 범위가 저장 범위다. 흰 시트는 사진을 가리지 않는다.
   미리보기는 `LivePreview`(MTKView)이고, `PreviewDrawer`가 프레임을 저장 사진처럼 덮어 채우고
-  가운데를 남긴다(세션 preset `.photo`). Core Image로 Metal 텍스처에 그리면 위아래가 뒤집혀서
-  그릴 때 세로로 뒤집는다(`PreviewDrawerTests`).
+  가운데를 남긴다(세션 preset `.photo`). 따로 뒤집지 않는다. Core Image는 레이어 drawable에는
+  위에서부터 쓰지만 픽셀 버퍼 텍스처에는 위아래를 반대로 쓰므로, `PreviewDrawerTests`는 실제와 같은
+  `CAMetalLayer` drawable에 그려서 본다(2026-12-14 실기기에서 미리보기가 뒤집혀 나와 찾았다).
 - 미리보기는 고른 방식으로 보정한다(concurrency.md 실시간 프레임 경로). `CameraModel`이 시작할 때,
   방식을 고를 때, 편집 화면을 닫을 때 `correctPreview(with:)`로 세션에 알린다. 얼굴이 없거나
   마스크가 아직 없으면 원본 프레임이 보인다. 촬영은 이 미리보기와 상관없이 원본 크기로 다시 보정한다.
