@@ -8,4 +8,6 @@ nonisolated enum Log {
   static let camera = Logger(subsystem: subsystem, category: "camera")
   static let photos = Logger(subsystem: subsystem, category: "photos")
   static let ui = Logger(subsystem: subsystem, category: "ui")
+  /// Timing intervals for Instruments' Points of Interest. Measures, never logs.
+  static let signposter = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)
 }

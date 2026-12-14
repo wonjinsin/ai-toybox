@@ -70,15 +70,16 @@ paths:
 
 ## 실시간 프레임 경로 (임시 구조, 실기기 측정 전)
 
-Task 7에서 시뮬레이터 테스트로만 확인한 구조다. 실기기에서 30fps를 재고 이 절을 결정으로 바꾼다.
-못 맞추면 먼저 `LiveMaskReuse.interval`을 늘린다(plan Task 7).
+Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 측정을 했고(아래), 마스크 지연을 줄인 뒤
+이 절을 결정으로 바꾼다. plan Task 7은 30fps를 못 맞추면 `LiveMaskReuse.interval`을 늘리라고 했지만,
+측정해 보니 그러면 마스크가 얼굴을 더 늦게 따라가고 프레임 비용은 거의 그대로라 그 방법은 쓰지 않는다.
 
 - 비디오 출력은 하나다. `VideoFrameRouter`가 유일한 델리게이트이고, 직렬 프레임 큐 하나에서
   `SnapshotMaker.take`와 `LiveCorrector.correct`를 차례로 부른다. 출력을 둘 두면 `hardwareCost`를
   따로 봐야 해서 나누지 않았다.
 - 프레임은 BGRA `CVPixelBuffer`로 받는다(`videoSettings`). 크기는 출력 기본값
   (`automaticallyConfiguresOutputBufferDimensions` true)이라 화면 크기 정도로 줄어들 수 있고, 실기기에서
-  실제 크기를 확인한다. Metal에는 `CVMetalTextureCache`로 복사 없이 텍스처로 감싸 넘기고, `packFrame`이
+  실제 크기를 확인한다(iPhone 13에서 1170×1560). Metal에는 `CVMetalTextureCache`로 복사 없이 텍스처로 감싸 넘기고, `packFrame`이
   셰이더 버퍼로 한 번 옮긴다. 결과는 풀에서 꺼낸 `CVPixelBuffer`이고 카메라 프레임의 색공간 태그를
   그대로 옮겨 단다(`ClassicFrameRenderer`, 원본과 같은 색으로 그려지게).
 - 프레임 처리의 주인은 actor가 아니라 직렬 큐다. 델리게이트 콜백은 동기라서 결과를 await할 수 없다.
@@ -95,5 +96,12 @@ Task 7에서 시뮬레이터 테스트로만 확인한 구조다. 실기기에�
 - 화면으로는 `PreviewFrames`가 원본과 보여 줄 그림 한 쌍을 넘긴다. 락 하나(`OSAllocatedUnfairLock`)에
   최신 쌍만 두므로 화면이 느리면 프레임을 건너뛴다. MainActor `PreviewDrawer`(`MTKViewDelegate`)가
   화면 주기마다 최신 쌍을 그리고, 이미 그린 그림은 다시 그리지 않는다.
-- 아직 모르는 것: 실기기 fps, MediaPipe 실시간 지연, 프레임 버퍼를 잡아 두는 수, 썸네일 렌더와
-  겹칠 때 부하.
+- 시간은 `Log.signposter`(Points of Interest) 구간으로 잰다: `correct frame`(프레임 하나 보정, 메시지에
+  프레임 크기), `render frame`, `live mask`(마스크 요청에서 답까지, MediaPipe가 버린 요청은 끝나지 않음),
+  `build live mask`, 이벤트 `dropped frame`. Instruments Time Profiler 템플릿에 Points of Interest를 더해
+  전체 프로세스로 기록한다(앱 하나에 붙이는 방식은 Release 빌드를 찾지 못했다).
+- 첫 측정(2026-12-14, iPhone 13, iOS 27.2.1, Release, 전면 카메라, 실내 조명, 썸네일 갱신 중, 32초):
+  카메라가 약 45ms 간격(약 22fps)으로 보냈고 버린 프레임은 4개였다. `correct frame` 중앙값 17ms, 상위
+  10% 41ms, `render frame` 15ms·37ms, `live mask` 238ms·303ms, `build live mask` 5ms. 마스크가 약 0.24초
+  늦게 와서 움직이는 얼굴에서 보정 영역이 밀려 보인다(사용자 확인). 렌더 상위 10%는 30fps 예산 33ms를 넘는다.
+- 아직 모르는 것: 두 모델 중 어느 쪽이 느린지, GPU delegate 효과, 밝은 곳 30fps, 프레임 버퍼를 잡아 두는 수.

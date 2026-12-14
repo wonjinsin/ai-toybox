@@ -37,7 +37,11 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   /// found a face, otherwise `frame` itself. Waits for the GPU, so late frames are dropped by
   /// the camera rather than queued.
   func correct(_ frame: CVPixelBuffer, at time: CMTime) -> CVPixelBuffer {
-    queue.sync {
+    let interval = Log.signposter.beginInterval(
+      "correct frame", id: .exclusive,
+      "\(CVPixelBufferGetWidth(frame))x\(CVPixelBufferGetHeight(frame))")
+    defer { Log.signposter.endInterval("correct frame", interval) }
+    return queue.sync {
       switch method {
       case .off:
         return frame
@@ -47,16 +51,23 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
         }
         guard let mask = reuse.mask else { return frame }
         // A frame that fails to render is shown plain; the next one tries again.
-        return (try? renderer.render(frame, mask: mask)) ?? frame
+        let rendered = Log.signposter.withIntervalSignpost("render frame") {
+          try? renderer.render(frame, mask: mask)
+        }
+        return rendered ?? frame
       }
     }
   }
 
   private func askForMask(_ frame: CVPixelBuffer, at time: CMTime, ticket: Int) {
     let milliseconds = Int(time.seconds * 1000)
+    // Ask to answer. Asks MediaPipe drops get no answer and stay open in Instruments.
+    let waiting = Log.signposter.beginInterval(
+      "live mask", id: Log.signposter.makeSignpostID())
     // A frame that can't be sent (models missing) leaves the preview plain; the same cause
     // shows as an error when a photo is taken, so it isn't reported here every frame.
     try? skinMaskProvider.send(frame, timestampInMilliseconds: milliseconds) { [weak self] mask in
+      Log.signposter.endInterval("live mask", waiting)
       guard let self else { return }
       queue.async { self.reuse.receive(mask, ticket: ticket) }
     }

@@ -32,4 +32,12 @@ nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSamp
     guard let preview else { return }
     preview.store(.init(original: frame, shown: liveCorrector.correct(frame, at: time)))
   }
+
+  /// Counted in Instruments: a late frame here means correcting took too long.
+  func captureOutput(
+    _ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer,
+    from connection: AVCaptureConnection
+  ) {
+    Log.signposter.emitEvent("dropped frame")
+  }
 }

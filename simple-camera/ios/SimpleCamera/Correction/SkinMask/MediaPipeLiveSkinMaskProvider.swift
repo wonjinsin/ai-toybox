@@ -88,9 +88,11 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
       defer { self.queue.async { self.isBuilding = false } }
       let mask: SkinMask?
       do {
-        mask = try SkinMaskBuilder.mask(
-          faces: faces, segmentation: segmentation, width: complete.width,
-          height: complete.height)
+        mask = try Log.signposter.withIntervalSignpost("build live mask") {
+          try SkinMaskBuilder.mask(
+            faces: faces, segmentation: segmentation, width: complete.width,
+            height: complete.height)
+        }
       } catch {
         return
       }
