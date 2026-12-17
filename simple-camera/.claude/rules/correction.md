@@ -97,10 +97,12 @@ nonisolated final class CorrectionPipeline: Sendable {
   `MediaPipeTasksTests`가 모델의 label 이름과 맞는지 확인한다.
 - 마스크는 분석 크기로 만들고 사진 크기로 늘리는 일은 corrector가 한다. 사진마다 큰 마스크를
   만들지 않기 위해서다.
-- classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
-- 미백은 세 채널을 같은 비율로 올린다. 채널마다 흰색 쪽으로 올리면 피부색이 빠져 허여멀겋게
-  보인다(2026-12-17 사용자 피드백, `classicKeepsTheColorOfRealSkin`). 혈색을 세게 주면 보정하지 않는
-  눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
+- classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다. 지금 값은 임시다(2026-12-17, 인물
+  사진 한 장과 그것을 어둡게, 밝게 바꾼 사진으로 정함).
+- 미백과 대비는 세 채널에 같은 비율을 곱하고, 비율은 가장 밝은 채널로 정한다. 채널마다 따로 걸면 피부색이
+  빠져 허여멀겋게 보인다(2026-12-17 사용자 피드백, `classicKeepsTheColorOfRealSkin`,
+  `classicNeverPalesASkinTone`). 혈색을 세게 주면 보정하지 않는 눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를
+  같이 본다.
 
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는

@@ -8,6 +8,11 @@ struct ClassicCorrectorTests {
   private let untouchedTolerance = 1
   /// Smallest red-channel rise on mid-gray that counts as visibly whiter.
   private let brighterBy = 8
+  /// Smallest rise in red that counts as rosier, and the luma drift rounding may cause with it.
+  private let redderBy = 1.0
+  private let lumaTolerance = 1.0
+  /// How far 8-bit rounding may move a solid colour's saturation.
+  private let saturationTolerance = 0.005
   /// Variance ratio that counts as clearly more detail, well above run-to-run noise.
   private let clearlyMoreDetail = 1.5
   private let width = 64
@@ -109,6 +114,21 @@ struct ClassicCorrectorTests {
     #expect(luma(after) >= luma(before))
   }
 
+  /// From fair skin in bright light, where channels crowd near white, to dark skin.
+  @Test(arguments: [(0.96, 0.82, 0.75), (0.78, 0.59, 0.47), (0.57, 0.40, 0.34), (0.35, 0.22, 0.16)])
+  func classicNeverPalesASkinTone(red: Double, green: Double, blue: Double) async throws {
+    let photo = try solidImage(width: width, height: height, red: red, green: green, blue: blue)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+
+    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+
+    let skin = CGRect(x: width - 10, y: 10, width: 5, height: 5)
+    let before = averageColor(try rgbaPixels(of: photo), width: width, at: skin)
+    let after = averageColor(try rgbaPixels(of: result), width: width, at: skin)
+    #expect(saturation(after) >= saturation(before) - saturationTolerance)
+    #expect(luma(after) >= luma(before) - lumaTolerance)
+  }
+
   /// Black and white stay put, so contrast never clips.
   @Test(arguments: [(0.0, 0), (0.25, -1), (0.75, 1), (1.0, 0)])
   func contrastMovesSkinAwayFromMidGray(gray: Double, direction: Int) async throws {
@@ -135,9 +155,9 @@ struct ClassicCorrectorTests {
     let skin = CGRect(x: width - 10, y: 10, width: 5, height: 5)
     let before = averageColor(try rgbaPixels(of: photo), width: width, at: skin)
     let after = averageColor(try rgbaPixels(of: result), width: width, at: skin)
-    #expect(after.red > before.red + 1)
+    #expect(after.red > before.red + redderBy)
     #expect(after.blue == before.blue)
-    #expect(abs(luma(after) - luma(before)) <= 1)
+    #expect(abs(luma(after) - luma(before)) <= lumaTolerance)
   }
 
   @Test func textureBringsFineDetailBackOnSkin() async throws {

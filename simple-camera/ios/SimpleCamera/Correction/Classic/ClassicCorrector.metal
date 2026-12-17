@@ -61,9 +61,11 @@ static float3 whiten(float3 rgb, float amount) {
 }
 
 // Moves tones away from mid-gray along a curve that keeps black, mid-gray and white where they
-// are, so shading comes back without clipping. Amounts up to 1 keep tones in order.
+// are, so shading comes back. One factor from the brightest channel, as in `whiten`: a curve per
+// channel would pull the channels of bright skin together and pale it.
 static float3 addContrast(float3 rgb, float amount) {
-  return rgb + amount * rgb * (1.0 - rgb) * (2.0 * rgb - 1.0);
+  float brightest = max3(rgb.r, rgb.g, rgb.b);
+  return rgb * (1.0 + amount * (1.0 - brightest) * (2.0 * brightest - 1.0));
 }
 
 // Strengthens the red that skin has over its own luma and takes the same luma out of green, so
