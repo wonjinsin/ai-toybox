@@ -52,14 +52,14 @@ static float3 addTexture(float3 smoothed, float3 rgb, float3 fine, float removed
   return smoothed + amount * removed * (rgb - fine);
 }
 
-// Brightens skin, the more the lighter it already is, so lit and shaded parts move apart and the
-// face does not look flat. Black and white stay put. All channels grow by one factor, because
-// lifting each one on its own pulls them together and pales the colour; the factor stops where
-// the brightest channel reaches white, so the hue never shifts.
+// Brightens skin, light parts more than shaded ones, so a face does not look flat. Toward white
+// the effect fades out, so highlights stay apart instead of clipping, at the cost of some shading
+// on very bright skin. All channels grow by one factor: lifting each on its own pulls them
+// together and pales the colour. Amounts up to 1 never clip.
 static float3 whiten(float3 rgb, float amount) {
   float luma = dot(rgb, kLumaWeights);
-  float gain = 1.0 + amount * luma * luma * luma * (1.0 - luma);
-  return rgb * min(gain, 1.0 / max(max3(rgb.r, rgb.g, rgb.b), 1e-4));
+  float headroom = 1.0 - max3(rgb.r, rgb.g, rgb.b);
+  return rgb * (1.0 + amount * luma * luma * luma * headroom);
 }
 
 // Strengthens the red that skin has over its own luma and takes the same luma out of green, so

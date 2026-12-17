@@ -11,8 +11,8 @@ nonisolated struct ClassicRecipe: Sendable {
   let detailRadius: Double
   /// Share of the fine detail laid back over smoothed skin, so pores survive.
   let textureAmount: Float
-  /// How much skin is brightened, light parts more than shaded ones, colour kept; black and white
-  /// stay put.
+  /// How much skin is brightened, colour kept: light parts more than shaded ones, fading out
+  /// toward white. At most 1.
   let whiteningAmount: Float
   /// How much the red in skin is strengthened, at the same brightness.
   let rosinessAmount: Float
@@ -21,5 +21,5 @@ nonisolated struct ClassicRecipe: Sendable {
 
   static let standard = ClassicRecipe(
     smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
-    whiteningAmount: 0.6, rosinessAmount: 0.08, sharpenAmount: 0.4)
+    whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4)
 }

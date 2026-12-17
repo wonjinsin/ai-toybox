@@ -125,8 +125,9 @@ struct ClassicCorrectorTests {
     #expect(luma(after) >= luma(before) - lumaTolerance)
   }
 
-  /// A face looks flat when its lit and shaded sides come closer together.
-  @Test(arguments: [(0.90, 0.74, 0.66), (0.78, 0.59, 0.47), (0.57, 0.40, 0.34)])
+  /// A face looks flat when its lit and shaded sides come closer together. Very bright skin is
+  /// left out: with white fixed, brightening must give up some shading there.
+  @Test(arguments: [(0.78, 0.59, 0.47), (0.57, 0.40, 0.34)])
   func classicDeepensTheShadingOfSkin(red: Double, green: Double, blue: Double) async throws {
     let shade = 0.9  // The shaded side, as a share of the lit one.
     let lit = AverageColor(red: red * 255, green: green * 255, blue: blue * 255)
@@ -136,6 +137,19 @@ struct ClassicCorrectorTests {
       red: red * shade, green: green * shade, blue: blue * shade)
 
     #expect(luma(litAfter) - luma(shadedAfter) > luma(lit) * (1 - shade))
+  }
+
+  /// Highlights that all turn the same white look washed out.
+  @Test func highlightsOnBrightSkinStayApart() async throws {
+    let (red, green, blue) = (0.96, 0.82, 0.75)
+    let dimmer = 0.97  // Skin just beside the highlight, as a share of it.
+
+    let highlight = try await classicSkin(red: red, green: green, blue: blue)
+    let beside = try await classicSkin(
+      red: red * dimmer, green: green * dimmer, blue: blue * dimmer)
+
+    #expect(highlight.red < 255)
+    #expect(luma(highlight) > luma(beside) + lumaTolerance)
   }
 
   /// Skin gets redder, not yellower or brighter.
