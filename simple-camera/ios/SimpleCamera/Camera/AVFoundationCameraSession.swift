@@ -55,8 +55,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
   func stop() async {
     await onQueue {
       self.session.stopRunning()
-      // The camera may come back on the same side, with the skin somewhere else.
-      self.liveCorrector.forgetMask()
+      // Their answers would otherwise show old pictures after the camera comes back.
+      self.liveCorrector.dropWaitingFrames()
     }
   }
 
@@ -111,8 +111,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     input = newInput
     addOutputsOnce()
     orientOutputs(for: position)
-    // The other camera sees skin somewhere else.
-    liveCorrector.forgetMask()
+    // Frames of the camera before must not show up among the new one's.
+    liveCorrector.dropWaitingFrames()
     return true
   }
 

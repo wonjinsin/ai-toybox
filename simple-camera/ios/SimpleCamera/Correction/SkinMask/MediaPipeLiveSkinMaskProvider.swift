@@ -66,7 +66,7 @@ nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
   }
 
   /// Records one task's answer and, once both are in, builds and hands over the mask. A failed
-  /// answer drops the frame, so the preview keeps the mask it has.
+  /// answer drops the frame, and the preview goes on with the next one.
   private func receive(_ timestamp: Int, update: (inout PendingFrame) throws -> Void) {
     guard var frame = pending[timestamp] else { return }
     do {

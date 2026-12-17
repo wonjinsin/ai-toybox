@@ -30,15 +30,20 @@ nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSamp
     let time = sampleBuffer.presentationTimeStamp
     snapshotMaker.take(frame, at: time)
     guard let preview else { return }
-    preview.store(.init(original: frame, shown: liveCorrector.correct(frame, at: time)))
+    liveCorrector.correct(frame, at: time) { shown in
+      Log.signposter.emitEvent("shown frame")
+      preview.store(.init(original: frame, shown: shown))
+    }
   }
 
-  /// Counted in Instruments, to tell frames the app lost (late, or out of buffers) from a camera
-  /// that simply sent fewer.
+  /// Counted in Instruments with the reason, to tell frames the app lost (late, or out of buffers
+  /// because waiting frames hold them) from a camera that simply sent fewer.
   func captureOutput(
     _ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer,
     from connection: AVCaptureConnection
   ) {
-    Log.signposter.emitEvent("dropped frame")
+    let reason = CMGetAttachment(
+      sampleBuffer, key: kCMSampleBufferAttachmentKey_DroppedFrameReason, attachmentModeOut: nil)
+    Log.signposter.emitEvent("dropped frame", "\(reason as? String ?? "unknown", privacy: .public)")
   }
 }
