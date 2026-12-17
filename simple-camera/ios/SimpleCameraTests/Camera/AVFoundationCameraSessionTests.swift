@@ -7,20 +7,25 @@ import Testing
 struct AVFoundationCameraSessionTests {
   /// Closing the editor stops and restarts the same camera; a frame from before must not show.
   @Test func stoppingDropsFramesStillWaitingForAMask() async throws {
-    let before = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
-    let after = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
+    let held = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
+    let afterStop = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
     let provider = RecordingLiveSkinMaskProvider()
     let liveCorrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
     let session = AVFoundationCameraSession(liveCorrector: liveCorrector)
     let shown = ShownPictures()
-    liveCorrector.correct(before, at: CMTime(value: 0, timescale: 1000), show: shown.show)
-    let shownBeforeStop = shown.count
+    func send(_ frame: CVPixelBuffer, at milliseconds: CMTimeValue) {
+      liveCorrector.correct(
+        frame, at: CMTime(value: milliseconds, timescale: 1000), show: shown.show)
+    }
+    send(held, at: 0)
+    _ = try await shown.next()
+    provider.answer(0, with: nil)  // Masks are coming now, so the next frame waits for its own.
+    send(held, at: 33)
 
     await session.stop()
-    provider.answer(0, with: nil)
-    liveCorrector.select(.off)
-    liveCorrector.correct(after, at: CMTime(value: 33, timescale: 1000), show: shown.show)
+    provider.answer(33, with: nil)
+    send(afterStop, at: 66)
 
-    #expect(shown.count == shownBeforeStop + 1)
+    #expect(try await shown.next() === afterStop)
   }
 }

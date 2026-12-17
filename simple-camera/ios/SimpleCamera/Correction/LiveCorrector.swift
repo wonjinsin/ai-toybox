@@ -4,9 +4,9 @@ import Foundation
 
 /// Corrects live camera frames for the preview with the chosen method. A classic frame is held
 /// until its own skin mask arrives and is shown with that mask, so the correction never trails a
-/// moving face; the preview runs behind the camera by the time a mask takes. The passes are the
-/// photo path's. Frames arrive one at a time on the camera's frame queue; the other calls may
-/// come from any thread.
+/// moving face; the preview runs behind the camera by that wait. The passes are the photo
+/// path's. Frames arrive one at a time on the camera's frame queue; the other calls may come
+/// from any thread.
 nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touched only on `queue`.
   /// One name for both ends of the ask-to-answer interval, so they can't drift apart.
   private static let maskSignpostName: StaticString = "live mask"
