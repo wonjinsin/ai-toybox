@@ -14,7 +14,7 @@ paths:
 | Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
 | MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
-| 실시간 보정(방식, 마스크 재사용 간격, 전환·정지 후 마스크 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
+| 실시간 보정(프레임과 마스크 짝, 답이 없을 때 원본, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
 | 미리보기 그리기(덮어 채우기, 방향) | `PreviewDrawerTests`, 작은 프레임에 표시 점, 그리는 곳은 `MTKView`와 같은 `CAMetalLayer` drawable(픽셀 버퍼 텍스처는 위아래가 반대로 나온다) | 시뮬레이터 |
 | 카메라 미리보기·촬영, 30fps | 직접 조작, Instruments | 실기기만 |
 
@@ -31,6 +31,9 @@ paths:
   동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다). 카메라는 `RecordingCameraSession`
   이다. 권한 거부, 카메라 없음, 찍힌 사진 데이터, 촬영 실패, 실시간 스냅샷을 init 인자로 고르고,
   세션이 받은 호출 순서를 `calls`로 본다. 미리보기에 알린 방식은 `previewMethods`로 본다.
+- 실시간 보정이 보여 준 그림은 `ShownPictures`로 받는다. 보정한 프레임은 나중에 다른 큐에서 나오므로
+  `next()`로 기다린다. 답이 늦거나 없는 경우는 `RecordingLiveSkinMaskProvider(holdingAnswers:)`와
+  `answer(_:with:)`로 만든다.
 - 예외: `RecordingLiveSkinMaskProvider`는 actor가 아니라 락(`OSAllocatedUnfairLock`)을 쓴 class다.
   `send`가 `LiveCorrector`의 `queue.sync` 안에서 동기로 불리고 바로 답해야 해서다. 같은 이유로
   `RecordingCameraSession`도 동기 `correctPreview(with:)`를 받는 `previewMethods`만 락에 둔다.

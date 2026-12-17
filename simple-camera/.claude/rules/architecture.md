@@ -56,7 +56,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 5. Swift 6 언어 모드, 기본 격리 MainActor. 무거운 이미지 작업은 nonisolated 타입의
    `@concurrent` 함수에서 한다(concurrency.md).
 6. 영역을 넘는 오류는 `AppError` 하나다. 사용자에게 보이는 문구는 화면 쪽이 정한다.
-7. 상용 앱의 값·LUT·셰이더·모델, 색감 필터, 얼굴 인식 표시, 강도 조절, 다크 모드는
+7. 상용 앱의 값·LUT·셰이더·모델, 고르는 색감 필터, 얼굴 인식 표시, 강도 조절, 다크 모드는
    만들지 않는다(spec).
 8. 완료는 실제로 돌린 확인만 주장한다. 시뮬레이터 통과는 카메라와 30fps를 증명하지 않는다.
 
@@ -105,4 +105,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
   drawable에 그리게 바꿨고, 사용자가 똑바로 보이는 것을 확인했다(screens.md). `OSSignposter` 첫 측정과
   실시간 MediaPipe GPU 전환은 concurrency.md에 있다. 전면 미러링과 저장 범위 = 미리보기 범위는 아직 실기기에서
   보지 않았다.
+- 2026-12-17: Xcode 27.3(27C47)에서 전체 테스트를 다시 돌렸다. 새 Xcode에 Metal 컴파일 도구가 없어, 맥에
+  남아 있던 27.2용 도구로 빌드했다. 실시간 미리보기를 프레임과 마스크 짝짓기로 바꿨고(concurrency.md),
+  실기기 측정은 아직이다.
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

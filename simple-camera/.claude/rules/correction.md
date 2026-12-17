@@ -88,9 +88,9 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
 | MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `SkinMask/SkinMaskBuilder.swift` |
 | 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
-| 실시간 마스크를 다시 묻는 간격(100ms) | `LiveMaskReuse.interval` |
-| classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| 스무딩·질감·미백은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
+| 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
+| classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 대비, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
+| 스무딩·질감·미백·대비·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
@@ -98,6 +98,9 @@ nonisolated final class CorrectionPipeline: Sendable {
 - 마스크는 분석 크기로 만들고 사진 크기로 늘리는 일은 corrector가 한다. 사진마다 큰 마스크를
   만들지 않기 위해서다.
 - classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다.
+- 미백은 세 채널을 같은 비율로 올린다. 채널마다 흰색 쪽으로 올리면 피부색이 빠져 허여멀겋게
+  보인다(2026-12-17 사용자 피드백, `classicKeepsTheColorOfRealSkin`). 혈색을 세게 주면 보정하지 않는
+  눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
 
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는
@@ -106,7 +109,8 @@ nonisolated final class CorrectionPipeline: Sendable {
   확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 `SkinMask/` 밖으로 내보내지 않는다
   (provider와 `SkinMaskBuilder`만 다룬다).
 - `ClassicCorrector`는 nonisolated final class, 렌더는 `@concurrent`, Metal 상태는 init에서 한 번.
-- 실시간 미리보기는 `LiveCorrector`가 맡는다(Camera가 아니라 Correction에 둔다). 마스크는
+- 실시간 미리보기는 `LiveCorrector`가 맡는다(Camera가 아니라 Correction에 둔다). 프레임마다 그 프레임의
+  마스크로 보정해 보여 준다(concurrency.md). 마스크는
   `LiveSkinMaskProvider`(`send(_:timestampInMilliseconds:answer:)`, 답의 `nil` = 얼굴 없음) 뒤에 있고,
   `MediaPipeLiveSkinMaskProvider`는 얼굴과 분할 두 작업의 답을 timestamp로 짝지어 한 마스크로 만든다.
   한쪽이 실패한 프레임은 버린다.

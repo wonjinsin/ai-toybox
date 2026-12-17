@@ -65,17 +65,16 @@ paths:
   만지는 상태라 `@unchecked Sendable`이다. `AsyncStream`은 `.bufferingNewest(1)`이라 모델이 렌더하는
   동안 들어온 스냅샷은 최신 하나만 남는다.
 - 프레임은 전용 큐에서 받아 처리하고, 처리 중이면 새 프레임은 버린다(지연보다 최신 프레임).
-- 미리보기에서는 직전 마스크를 다시 써도 된다. 재사용 간격은 상수 하나로 둔다(plan Task 7).
+- 미리보기는 프레임마다 그 프레임의 마스크로 보정해 보여 준다(아래 절). 직전 마스크를 새 프레임에 씌우지
+  않는다.
 - 프레임마다 로그를 쓰지 않는다. 시간 측정은 `OSSignposter` 구간으로 한다(errors-logging.md).
 
-## 실시간 프레임 경로 (임시 구조, 실기기 첫 측정 뒤)
+## 실시간 프레임 경로 (임시 구조, 실기기에서 짝짓기를 재기 전)
 
-Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 측정을 했고(아래), 마스크 지연을 줄인 뒤
-이 절을 결정으로 바꾼다. spec 위험 절과 plan Task 7은 30fps를 못 맞추면 `LiveMaskReuse.interval`을
-늘리라고 한다. 첫 측정으로 보면 그러면 마스크가 움직이는 얼굴을 더 늦게 따라가고(재사용 구조상 당연한 결과),
-프레임 시간 대부분이 렌더라서(중앙값 17ms 중 15ms) 아끼는 것은 가끔 하는 마스크 요청(분석용 사본 만들기
-포함)뿐이라고 본다. 간격을 바꿔 잰 것은 아니다. 이 대책을 빼는 것은 spec을 바꾸는 일이라 사용자 결정을
-기다린다(2026-12-14).
+프레임을 자기 마스크가 올 때까지 쥐고 있다가 같이 보여 준다(사용자 결정, 2026-12-17). 전에는 마스크를
+100ms마다 묻고 그 사이 프레임에 직전 마스크를 씌웠는데, 움직이는 얼굴에서 보정이 밀려 보였다. 대신 화면이
+카메라보다 마스크 계산 시간만큼 늦고, 화면 프레임 수는 마스크 계산 속도를 넘지 못한다. spec의 30fps 기준과
+부딪칠 수 있어 실기기에서 잰 뒤 이 절을 결정으로 바꾼다.
 
 - 비디오 출력은 하나다. `VideoFrameRouter`가 유일한 델리게이트이고, 직렬 프레임 큐 하나에서
   `SnapshotMaker.take`와 `LiveCorrector.correct`를 차례로 부른다. 출력을 둘 두면 `hardwareCost`를
@@ -86,33 +85,39 @@ Task 7에서 시뮬레이터 테스트로 만든 구조다. 실기기에서 첫 
   셰이더 버퍼로 한 번 옮긴다. 결과는 풀에서 꺼낸 `CVPixelBuffer`이고 카메라 프레임의 색공간 태그를
   그대로 옮겨 단다(`ClassicFrameRenderer`, 원본과 같은 색으로 그려지게).
 - 프레임 처리의 주인은 actor가 아니라 직렬 큐다. 델리게이트 콜백은 동기라서 결과를 await할 수 없다.
-  `LiveCorrector`는 방식과 `LiveMaskReuse`를 자기 큐에서만 만지고(`@unchecked Sendable`),
-  `correct`는 `queue.sync`로 그 프레임에 보일 그림을 돌려준다. `MediaPipeLiveSkinMaskProvider`도 같은
+  `LiveCorrector`는 방식과 기다리는 프레임을 자기 큐에서만 만지고(`@unchecked Sendable`), `correct`는
+  `queue.sync`로 프레임을 받아 두었다가 보일 그림이 생기면 `show`를 부른다. `MediaPipeLiveSkinMaskProvider`도 같은
   이유로 큐에서만 만지는 class다. 마스크는 별도 큐에서 한 번에 하나만 만든다. 프레임을 보내는 쪽은
   그 계산을 기다리지 않고, 만드는 동안 두 답이 다 온 프레임은 답 없이 버린다(밀린 마스크가 쌓이지 않게).
 - GPU는 `waitUntilCompleted`로 기다린다. 그동안 들어온 프레임은 `alwaysDiscardsLateVideoFrames`로
   카메라가 버린다(지연보다 최신 프레임).
-- 마스크는 `LiveMaskReuse.interval`(100ms)마다 `MediaPipeLiveSkinMaskProvider`(`.liveStream`)에 묻는다.
-  답은 MediaPipe의 결과 큐에서 오고, `LiveCorrector` 큐로 넘긴 뒤 반영한다. 답이 오기 전에는 직전
-  마스크를 쓴다. 카메라 전환·정지(`forgetMask()`)와 방식 변경 때는 마스크를 버리고, 그 전에 물은 답도
-  버린다.
+- 프레임마다 `MediaPipeLiveSkinMaskProvider`(`.liveStream`)에 마스크를 묻고, 답이 오면 `LiveCorrector` 큐에서 그
+  프레임을 그 마스크로 그려 보여 준다. 그보다 먼저 물은 프레임은 답을 잃은 것이라 보이지 않고 놓는다.
+- 기다리는 프레임은 2개까지다(`maxWaiting`). MediaPipe는 한 프레임을 처리하고 한 프레임만 대기시킨다. 기다리는
+  프레임은 카메라의 버퍼라서 더 쥐면 카메라가 버퍼 부족으로 프레임을 버린다. 자리가 없으면 새 프레임을
+  건너뛴다.
+- 화면은 멈추지 않는다. 첫 답이 오기 전, 모델이 없어 보내지 못할 때, 마지막으로 답이 온 프레임보다 0.5초
+  (`patience`) 넘게 앞선 프레임은 원본을 바로 보인다. 시간은 프레임 시각으로 세어 테스트가 기다리지 않는다.
+  0.5초 넘게 답이 없는 프레임은 자리를 내놓는다.
+- 카메라 전환·정지(`dropWaitingFrames()`)와 방식 변경 때는 기다리는 프레임을 버리고, 그 답도 버린다.
 - 화면으로는 `PreviewFrames`가 원본과 보여 줄 그림 한 쌍을 넘긴다. 락 하나(`OSAllocatedUnfairLock`)에
   최신 쌍만 두므로 화면이 느리면 프레임을 건너뛴다. MainActor `PreviewDrawer`(`MTKViewDelegate`)가
   화면 주기마다 최신 쌍을 그리고, 이미 그린 그림은 다시 그리지 않는다.
-- 시간은 `Log.signposter`(Points of Interest) 구간으로 잰다: `correct frame`(프레임 하나 보정, 메시지에
-  프레임 크기), `render frame`, `live mask`(마스크 요청에서 답까지. 보내기 실패, MediaPipe나
-  provider가 버린 프레임, 마스크 만들기 실패처럼 답이 없는 요청은 끝나지 않아, 시간은 답이 온 요청만의 값이다),
-  `build live mask`, 이벤트 `dropped frame`. Instruments Time Profiler 템플릿에 Points of Interest를 더해
-  전체 프로세스로 기록한다(앱 하나에 붙이는 방식은 Release 빌드를 찾지 못했다).
-- 첫 측정(2026-12-14, iPhone 13, iOS 27.2.1, Release, 전면 카메라, 실내 조명, 썸네일 갱신 중, 32초):
-  카메라가 약 45ms 간격(약 22fps)으로 보냈고 버린 프레임은 4개였다. `correct frame` 중앙값 17ms, 상위
-  10% 41ms, `render frame` 15ms·37ms, `live mask` 238ms·303ms, `build live mask` 5ms. 마스크가 약 0.24초
+- 시간은 `Log.signposter`(Points of Interest)로 잰다. 구간은 `live mask`(마스크 요청에서 답까지. 보내기 실패,
+  MediaPipe나 provider가 버린 프레임, 마스크 만들기 실패처럼 답이 없는 요청은 끝나지 않아, 시간은 답이 온
+  요청만의 값이다), `build live mask`, `render frame`(메시지에 프레임 크기), 이벤트는 `shown frame`(미리보기에
+  넘긴 그림), `dropped frame`(카메라가 버린 프레임과 이유). Instruments Time Profiler 템플릿에 Points of
+  Interest를 더해 전체 프로세스로 기록한다(앱 하나에 붙이는 방식은 Release 빌드를 찾지 못했다).
+- 첫 측정(2026-12-14, 마스크 재사용 구조, iPhone 13, iOS 27.2.1, Release, 전면 카메라, 실내 조명, 썸네일 갱신 중, 32초):
+  카메라가 약 45ms 간격(약 22fps)으로 보냈고 버린 프레임은 4개였다. `correct frame`(지금은 없는 구간,
+  프레임 하나 보정) 중앙값 17ms, 상위 10% 41ms, `render frame` 15ms·37ms, `live mask` 238ms·303ms, `build live mask` 5ms. 마스크가 약 0.24초
   늦게 와서 움직이는 얼굴에서 보정 영역이 밀려 보인다(사용자 확인). 렌더 상위 10%는 30fps 예산 33ms를 넘는다.
 - 그래서 실시간 모드의 두 MediaPipe 작업은 GPU delegate로 돈다(`MediaPipeTasks`, 정지 사진은 CPU 그대로).
   같은 날 GPU로 잰 것은 연결이 끊겨 0.6초, 마스크 4개뿐이라 방향만 본 값이다: `live mask` 약 50ms. 두 작업을
   따로 잰 얼굴 약 38ms, 피부 분할 약 45ms는 커밋하지 않은 일회용 구간에서 나왔다. 첫 GPU 준비는 실시간 실제
   모델 테스트(`liveFrameOfAPortraitGetsASkinMask`, 모델 준비 포함) 시간으로 보면 iPhone 13에서 0.5초,
   시뮬레이터에서 14초다(CPU일 때 0.4초 안). 시뮬레이터 테스트가 느리지만 1분 제한 안이다.
-- 아직 모르는 것: GPU에서 충분히 긴 측정, 렌더와 GPU를 나눠 쓸 때 부하, 30fps. 첫 측정에서 카메라가
+- 아직 모르는 것: 짝짓기 구조의 화면 프레임 수와 지연, 버퍼 부족으로 버린 프레임이 있는지, GPU에서 충분히
+  긴 측정, 렌더와 GPU를 나눠 쓸 때 부하, 30fps. 첫 측정에서 카메라가
   22fps로 보낸 이유(조명인지, 프레임 길이를 정하지 않은 기본값인지. 세션은 `activeVideoMinFrameDuration`을
   건드리지 않는다)도 모른다. 프레임 버퍼를 잡아 두는 수도 모른다.
