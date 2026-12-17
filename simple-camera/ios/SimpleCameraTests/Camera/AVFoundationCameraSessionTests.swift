@@ -9,7 +9,7 @@ struct AVFoundationCameraSessionTests {
   @Test func stoppingDropsFramesStillWaitingForAMask() async throws {
     let before = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
     let after = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
-    let provider = RecordingLiveSkinMaskProvider(holdingAnswers: ())
+    let provider = RecordingLiveSkinMaskProvider()
     let liveCorrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
     let session = AVFoundationCameraSession(liveCorrector: liveCorrector)
     let shown = ShownPictures()

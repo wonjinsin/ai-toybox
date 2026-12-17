@@ -13,9 +13,6 @@ nonisolated final class ClassicFrameRenderer {
   private let textureCache: CVMetalTextureCache?
   /// Buffers for the current frame size. `nil` before the first frame.
   private var buffers: FrameBuffers?
-  /// The mask image last drawn into `buffers`, so a reused mask isn't redrawn every frame.
-  /// `nil` when nothing is drawn yet.
-  private var drawnMask: CGImage?
 
   init(recipe: ClassicRecipe) {
     self.recipe = recipe
@@ -34,11 +31,8 @@ nonisolated final class ClassicFrameRenderer {
     let width = CVPixelBufferGetWidth(frame)
     let height = CVPixelBufferGetHeight(frame)
     let buffers = try frameBuffers(width: width, height: height, device: kernels.device)
-    if drawnMask !== mask.image {
-      guard ClassicCorrector.drawGray(mask.image, into: buffers.mask, width: width, height: height)
-      else { throw AppError(.renderFailed) }
-      drawnMask = mask.image
-    }
+    guard ClassicCorrector.drawGray(mask.image, into: buffers.mask, width: width, height: height)
+    else { throw AppError(.renderFailed) }
     var output: CVPixelBuffer?
     CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, buffers.outputPool, &output)
     guard let output,
@@ -84,7 +78,6 @@ nonisolated final class ClassicFrameRenderer {
       throw AppError(.renderFailed)
     }
     buffers = made
-    drawnMask = nil
     return made
   }
 

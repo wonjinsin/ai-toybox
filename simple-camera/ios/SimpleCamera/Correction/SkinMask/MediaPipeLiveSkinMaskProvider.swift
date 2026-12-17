@@ -3,13 +3,13 @@ import CoreVideo
 import Foundation
 import MediaPipeTasksVision
 
-/// Skin masks for live camera frames, from MediaPipe's live-stream mode. MediaPipe drops
-/// frames sent while it is still busy, and those get no answer.
+/// Skin masks for live camera frames, from MediaPipe's live-stream mode. MediaPipe works on one
+/// frame and keeps the newest one sent meanwhile; frames it drops get no answer.
 nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
   @unchecked Sendable  // `tasks`, `pending`, `isBuilding` are touched only on `queue`; rest is let.
 {
   /// Longest side frames are analysed at. Faces are still found this small (the live snapshot
-  /// test), and the mask is built on the CPU several times a second.
+  /// test), and the mask is built on the CPU for every frame shown.
   static let analysisSize = 640
 
   private let bundle: Bundle

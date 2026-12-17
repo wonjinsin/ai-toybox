@@ -1,8 +1,8 @@
 import AVFoundation
 
-/// The video output's one delegate. Every frame goes through the live corrector to the preview,
-/// and about one a second becomes a method-thumbnail snapshot. One output feeds both, so the
-/// session doesn't pay for a second video output.
+/// The video output's one delegate. Every frame goes to the live corrector, which shows it in
+/// the preview or skips it, and about one a second becomes a method-thumbnail snapshot. One
+/// output feeds both, so the session does not pay for a second video output.
 nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
   @unchecked Sendable  // `preview` is touched only on `queue`; the rest is let.
 {
@@ -30,9 +30,9 @@ nonisolated final class VideoFrameRouter: NSObject, AVCaptureVideoDataOutputSamp
     let time = sampleBuffer.presentationTimeStamp
     snapshotMaker.take(frame, at: time)
     guard let preview else { return }
-    liveCorrector.correct(frame, at: time) { shown in
+    liveCorrector.correct(frame, at: time) { original, shown in
       Log.signposter.emitEvent("shown frame")
-      preview.store(.init(original: frame, shown: shown))
+      preview.store(.init(original: original, shown: shown))
     }
   }
 

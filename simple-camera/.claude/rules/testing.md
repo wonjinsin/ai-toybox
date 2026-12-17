@@ -32,10 +32,10 @@ paths:
   이다. 권한 거부, 카메라 없음, 찍힌 사진 데이터, 촬영 실패, 실시간 스냅샷을 init 인자로 고르고,
   세션이 받은 호출 순서를 `calls`로 본다. 미리보기에 알린 방식은 `previewMethods`로 본다.
 - 실시간 보정이 보여 준 그림은 `ShownPictures`로 받는다. 보정한 프레임은 나중에 다른 큐에서 나오므로
-  `next()`로 기다린다. 답이 늦거나 없는 경우는 `RecordingLiveSkinMaskProvider(holdingAnswers:)`와
-  `answer(_:with:)`로 만든다.
+  `next()`로 기다린다. `RecordingLiveSkinMaskProvider`는 `answer(_:with:)`를 부를 때까지 답을 쥐고 있어,
+  답이 늦거나 없는 경우를 만든다. 받지 않는 경우는 `refuseFrames(with:)`다.
 - 예외: `RecordingLiveSkinMaskProvider`는 actor가 아니라 락(`OSAllocatedUnfairLock`)을 쓴 class다.
-  `send`가 `LiveCorrector`의 `queue.sync` 안에서 동기로 불리고 바로 답해야 해서다. 같은 이유로
+  `send`가 `LiveCorrector`의 `queue.sync` 안에서 동기로 불려서다. 같은 이유로
   `RecordingCameraSession`도 동기 `correctPreview(with:)`를 받는 `previewMethods`만 락에 둔다.
 - 픽셀 비교 허용 오차는 테스트 안에 이름 있는 상수로 적는다. 8비트 채널 차이 1 이하에서 시작한다.
 - `sleep`으로 기다리지 않는다. 작업 핸들을 await한다(`EditModel.waitForRender`,

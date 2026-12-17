@@ -25,7 +25,7 @@ struct LiveCorrectorTests {
   }
 
   @Test func offShowsTheFrameAtOnceWithoutLookingForFaces() async throws {
-    let provider = RecordingLiveSkinMaskProvider(answering: mask)
+    let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
     corrector.select(.off)
 
@@ -62,12 +62,43 @@ struct LiveCorrectorTests {
 
   /// The models load with the first frame, so its answer is late; the preview must not be empty.
   @Test func framesAreShownPlainUntilTheFirstMaskArrives() async throws {
-    let provider = RecordingLiveSkinMaskProvider(holdingAnswers: ())
+    let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
 
     send(frame, to: corrector, at: 0)
 
     #expect(shown.count == 1)
+    #expect(try await shown.next() === frame)
+  }
+
+  /// Frames go out plain while the first masks are worked on; showing those frames again,
+  /// corrected, would make the picture jump back.
+  @Test func lateAnswersNeverShowAnOlderFrame() async throws {
+    let provider = RecordingLiveSkinMaskProvider()
+    let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
+    for milliseconds in [0, 33, 66] {
+      send(frame, to: corrector, at: milliseconds)
+      #expect(try await shown.next() === frame)
+    }
+
+    provider.answer(0, with: mask)
+    provider.answer(33, with: mask)
+    send(frame, to: corrector, at: 99)
+    provider.answer(99, with: mask)
+
+    #expect(try await matchesSavedPhoto(shown.next(), mask: mask))
+    #expect(shown.count == 4)
+  }
+
+  /// A refused frame gets no answer, so waiting for one would stop the picture.
+  @Test func refusedFrameIsShownPlainAtOnce() async throws {
+    let (corrector, provider) = try await correctorWithOneAnswer()
+    provider.refuseFrames(with: AppError(.renderFailed))
+    let shownSoFar = shown.count
+
+    send(frame, to: corrector, at: 33)
+
+    #expect(shown.count == shownSoFar + 1)
     #expect(try await shown.next() === frame)
   }
 
@@ -97,7 +128,7 @@ struct LiveCorrectorTests {
 
   /// Held frames come from the camera's small buffer pool; holding many would stop the camera.
   @Test func onlyAFewFramesWaitAtOnce() async throws {
-    let provider = RecordingLiveSkinMaskProvider(holdingAnswers: ())
+    let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
 
     for frameIndex in 0..<5 {
@@ -109,7 +140,7 @@ struct LiveCorrectorTests {
 
   /// Answers MediaPipe dropped must not use up the places for good.
   @Test func framesThatNeverGetAMaskGiveUpTheirPlace() async throws {
-    let provider = RecordingLiveSkinMaskProvider(holdingAnswers: ())
+    let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
     send(frame, to: corrector, at: 0)
     send(frame, to: corrector, at: 33)
@@ -121,7 +152,8 @@ struct LiveCorrectorTests {
   }
 
   @Test func missingModelsLeaveThePreviewPlain() async throws {
-    let provider = RecordingLiveSkinMaskProvider(failingWith: AppError(.modelMissing))
+    let provider = RecordingLiveSkinMaskProvider()
+    provider.refuseFrames(with: AppError(.modelMissing))
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
 
     for frameIndex in 0..<3 {
@@ -150,12 +182,11 @@ struct LiveCorrectorTests {
   private func correctorWithOneAnswer() async throws
     -> (LiveCorrector, RecordingLiveSkinMaskProvider)
   {
-    let provider = RecordingLiveSkinMaskProvider(holdingAnswers: ())
+    let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
     send(frame, to: corrector, at: 0)
     provider.answer(0, with: nil)
     _ = try await shown.next()  // Plain, before any mask came.
-    _ = try await shown.next()  // The answer.
     return (corrector, provider)
   }
 

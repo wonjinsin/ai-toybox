@@ -20,7 +20,8 @@ nonisolated final class ShownPictures: Sendable {
   /// How many pictures were shown so far, awaited or not.
   var count: Int { total.withLock { $0 } }
 
-  func show(_ picture: CVPixelBuffer) {
+  /// Pass as `LiveCorrector.correct`'s `show`.
+  func show(_ original: CVPixelBuffer, _ picture: CVPixelBuffer) {
     total.withLock { $0 += 1 }
     continuation.yield(Picture(buffer: picture))
   }

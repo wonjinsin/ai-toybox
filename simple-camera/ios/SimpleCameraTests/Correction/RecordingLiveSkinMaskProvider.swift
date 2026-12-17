@@ -3,52 +3,31 @@ import os
 
 @testable import SimpleCamera
 
-/// Answers frames at once, or when the test says so. A lock-guarded class rather than an actor,
-/// because `send` is a synchronous call from the frame queue.
+/// Holds every frame's answer until the test gives it, as while MediaPipe is still working. A
+/// lock-guarded class rather than an actor, because `send` is a synchronous call from the frame
+/// queue.
 final class RecordingLiveSkinMaskProvider: LiveSkinMaskProvider {
   private struct State {
     var sentTimestamps: [Int] = []
     /// Frames sent and not answered yet, by timestamp.
     var waiting: [Int: @Sendable (SkinMask?) -> Void] = [:]
+    /// Thrown by every `send`. `nil` accepts frames.
+    var error: (any Error)?
   }
 
-  /// The mask for the frame sent at a timestamp, answered inside `send`. `nil` holds every
-  /// answer until `answer(_:with:)`.
-  private let instantAnswer: (@Sendable (Int) -> SkinMask?)?
-  private let error: (any Error)?
   private let state = OSAllocatedUnfairLock(initialState: State())
 
-  /// `mask` is every frame's answer; `nil` answers "no face".
-  init(answering mask: SkinMask?) {
-    instantAnswer = { _ in mask }
-    error = nil
-  }
-
-  /// Every frame waits for `answer(_:with:)`, as while MediaPipe is still working.
-  init(holdingAnswers: Void) {
-    instantAnswer = nil
-    error = nil
-  }
-
-  /// Every `send` throws, as when the model files are missing.
-  init(failingWith error: any Error) {
-    instantAnswer = nil
-    self.error = error
-  }
-
-  /// Timestamps of the frames sent so far, in order.
+  /// Timestamps of the frames sent so far, in order, refused ones included.
   var sentTimestamps: [Int] { state.withLock { $0.sentTimestamps } }
 
   func send(
     _ frame: CVPixelBuffer, timestampInMilliseconds timestamp: Int,
     answer: @escaping @Sendable (SkinMask?) -> Void
   ) throws {
-    state.withLock { $0.sentTimestamps.append(timestamp) }
-    if let error { throw error }
-    if let instantAnswer {
-      answer(instantAnswer(timestamp))
-    } else {
-      state.withLock { $0.waiting[timestamp] = answer }
+    try state.withLock {
+      $0.sentTimestamps.append(timestamp)
+      if let error = $0.error { throw error }
+      $0.waiting[timestamp] = answer
     }
   }
 
@@ -57,5 +36,10 @@ final class RecordingLiveSkinMaskProvider: LiveSkinMaskProvider {
   func answer(_ timestamp: Int, with mask: SkinMask?) {
     let answer = state.withLock { $0.waiting.removeValue(forKey: timestamp) }
     answer?(mask)
+  }
+
+  /// Refuses every later frame, as when the model files are missing.
+  func refuseFrames(with error: any Error) {
+    state.withLock { $0.error = error }
   }
 }

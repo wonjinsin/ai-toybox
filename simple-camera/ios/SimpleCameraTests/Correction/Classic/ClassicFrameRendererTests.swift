@@ -39,7 +39,7 @@ struct ClassicFrameRendererTests {
     #expect(primaries as? String == kCVImageBufferColorPrimaries_P3_D65 as String)
   }
 
-  /// The renderer keeps the last mask drawn between frames; a new mask must replace it.
+  /// The renderer keeps its mask buffer between frames; a new mask must replace what is in it.
   @Test func newMaskReplacesTheOneBefore() async throws {
     let photo = try noisyImage(width: 48, height: 64)
     let first = SkinMask(image: try halfMask(width: 48, height: 64))

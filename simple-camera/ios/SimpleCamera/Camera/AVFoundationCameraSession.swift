@@ -99,7 +99,11 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
       let newInput = try? AVCaptureDeviceInput(device: device)
     else { return false }
     session.beginConfiguration()
-    defer { session.commitConfiguration() }
+    defer {
+      session.commitConfiguration()
+      // After the commit, or frames of the camera before could still come in and wait.
+      liveCorrector.dropWaitingFrames()
+    }
     // The 4:3 photo format, shown upright as 3:4: the preview frame shows the whole picture.
     session.sessionPreset = .photo
     if let input { session.removeInput(input) }
@@ -111,8 +115,6 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     input = newInput
     addOutputsOnce()
     orientOutputs(for: position)
-    // Frames of the camera before must not show up among the new one's.
-    liveCorrector.dropWaitingFrames()
     return true
   }
 
