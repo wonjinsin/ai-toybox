@@ -6,7 +6,7 @@ import Testing
 struct ClassicCorrectorTests {
   /// Largest 8-bit channel difference allowed where the mask is 0.
   private let untouchedTolerance = 1
-  /// Smallest red-channel rise on mid-gray that counts as visibly whiter.
+  /// Smallest red-channel rise on light gray that counts as visibly whiter.
   private let brighterBy = 8
   /// Smallest rise in red that counts as rosier, and the luma drift rounding may cause with it.
   private let redderBy = 1.0
@@ -22,15 +22,13 @@ struct ClassicCorrectorTests {
 
   /// The standard smoothing with the later stages set as given, so each test sees one stage.
   private func recipe(
-    texture: Float = 0, whitening: Float = 0, contrast: Float = 0, rosiness: Float = 0,
-    sharpen: Float = 0
+    texture: Float = 0, whitening: Float = 0, rosiness: Float = 0, sharpen: Float = 0
   ) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
-      whiteningAmount: whitening, contrastAmount: contrast, rosinessAmount: rosiness,
-      sharpenAmount: sharpen)
+      whiteningAmount: whitening, rosinessAmount: rosiness, sharpenAmount: sharpen)
   }
 
   /// Sharpening is the one stage meant to reach outside skin, so it is off here.
@@ -40,7 +38,6 @@ struct ClassicCorrectorTests {
     let skinOnly = recipe(
       texture: ClassicRecipe.standard.textureAmount,
       whitening: ClassicRecipe.standard.whiteningAmount,
-      contrast: ClassicRecipe.standard.contrastAmount,
       rosiness: ClassicRecipe.standard.rosinessAmount)
 
     let result = try await ClassicCorrector(recipe: skinOnly).render(photo, mask: mask)
@@ -87,10 +84,10 @@ struct ClassicCorrectorTests {
   }
 
   @Test func whiteningBrightensOnlySkin() async throws {
-    let photo = try solidImage(width: width, height: height)
+    let photo = try solidImage(width: width, height: height, gray: 0.7)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let result = try await ClassicCorrector(recipe: recipe(whitening: 0.3))
+    let result = try await ClassicCorrector(recipe: recipe(whitening: 1))
       .render(photo, mask: mask)
 
     let before = try rgbaPixels(of: photo)
@@ -114,34 +111,31 @@ struct ClassicCorrectorTests {
     #expect(luma(after) >= luma(before))
   }
 
-  /// From fair skin in bright light, where channels crowd near white, to dark skin.
-  @Test(arguments: [(0.96, 0.82, 0.75), (0.78, 0.59, 0.47), (0.57, 0.40, 0.34), (0.35, 0.22, 0.16)])
-  func classicNeverPalesASkinTone(red: Double, green: Double, blue: Double) async throws {
-    let photo = try solidImage(width: width, height: height, red: red, green: green, blue: blue)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
+  /// From fair skin in bright light, where channels crowd near white, to dark skin in shadow.
+  @Test(arguments: [
+    (0.96, 0.82, 0.75), (0.78, 0.59, 0.47), (0.57, 0.40, 0.34), (0.35, 0.22, 0.16),
+    (0.23, 0.19, 0.165),
+  ])
+  func classicNeverPalesOrDarkensASkinTone(red: Double, green: Double, blue: Double) async throws {
+    let before = AverageColor(red: red * 255, green: green * 255, blue: blue * 255)
 
-    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+    let after = try await classicSkin(red: red, green: green, blue: blue)
 
-    let skin = CGRect(x: width - 10, y: 10, width: 5, height: 5)
-    let before = averageColor(try rgbaPixels(of: photo), width: width, at: skin)
-    let after = averageColor(try rgbaPixels(of: result), width: width, at: skin)
     #expect(saturation(after) >= saturation(before) - saturationTolerance)
     #expect(luma(after) >= luma(before) - lumaTolerance)
   }
 
-  /// Black and white stay put, so contrast never clips.
-  @Test(arguments: [(0.0, 0), (0.25, -1), (0.75, 1), (1.0, 0)])
-  func contrastMovesSkinAwayFromMidGray(gray: Double, direction: Int) async throws {
-    let photo = try solidImage(width: width, height: height, gray: gray)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
+  /// A face looks flat when its lit and shaded sides come closer together.
+  @Test(arguments: [(0.90, 0.74, 0.66), (0.78, 0.59, 0.47), (0.57, 0.40, 0.34)])
+  func classicDeepensTheShadingOfSkin(red: Double, green: Double, blue: Double) async throws {
+    let shade = 0.9  // The shaded side, as a share of the lit one.
+    let lit = AverageColor(red: red * 255, green: green * 255, blue: blue * 255)
 
-    let result = try await ClassicCorrector(recipe: recipe(contrast: 0.5))
-      .render(photo, mask: mask)
+    let litAfter = try await classicSkin(red: red, green: green, blue: blue)
+    let shadedAfter = try await classicSkin(
+      red: red * shade, green: green * shade, blue: blue * shade)
 
-    let skinPixel = (height / 2 * width + width - 4) * 4
-    let before = Int(try rgbaPixels(of: photo)[skinPixel])
-    let change = Int(try rgbaPixels(of: result)[skinPixel]) - before
-    #expect(change.signum() == direction)
+    #expect(luma(litAfter) - luma(shadedAfter) > luma(lit) * (1 - shade))
   }
 
   /// Skin gets redder, not yellower or brighter.
@@ -214,7 +208,7 @@ struct ClassicCorrectorTests {
     let noSmoothing = ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius, smoothingEpsilon: 1e-9,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, whiteningAmount: 0,
-      contrastAmount: 0, rosinessAmount: 0, sharpenAmount: 0)
+      rosinessAmount: 0, sharpenAmount: 0)
 
     let result = try await ClassicCorrector(recipe: noSmoothing).render(photo, mask: mask)
 
@@ -234,6 +228,16 @@ struct ClassicCorrectorTests {
 
     #expect(ClassicCorrector.pixelRadius(fraction, width: 1080, height: 1620) == 1)
     #expect(ClassicCorrector.pixelRadius(fraction, width: 3024, height: 4032) == 3)
+  }
+
+  /// What the standard recipe makes of a solid skin tone.
+  private func classicSkin(red: Double, green: Double, blue: Double) async throws -> AverageColor {
+    let photo = try solidImage(width: width, height: height, red: red, green: green, blue: blue)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+    return averageColor(
+      try rgbaPixels(of: result), width: width,
+      at: CGRect(x: width - 10, y: 10, width: 5, height: 5))
   }
 
   private struct AverageColor {
