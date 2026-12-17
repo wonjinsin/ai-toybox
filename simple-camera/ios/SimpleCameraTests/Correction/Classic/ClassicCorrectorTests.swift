@@ -12,16 +12,20 @@ struct ClassicCorrectorTests {
   private let clearlyMoreDetail = 1.5
   private let width = 64
   private let height = 48
+  /// Pixels of portrait.jpg (1080 × 1620) that are all cheek, in the half `halfMask` covers.
+  private static let rightCheek = CGRect(x: 640, y: 760, width: 50, height: 50)
 
   /// The standard smoothing with the later stages set as given, so each test sees one stage.
-  private func recipe(texture: Float = 0, whitening: Float = 0, sharpen: Float = 0)
-    -> ClassicRecipe
-  {
+  private func recipe(
+    texture: Float = 0, whitening: Float = 0, contrast: Float = 0, rosiness: Float = 0,
+    sharpen: Float = 0
+  ) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
-      whiteningAmount: whitening, sharpenAmount: sharpen)
+      whiteningAmount: whitening, contrastAmount: contrast, rosinessAmount: rosiness,
+      sharpenAmount: sharpen)
   }
 
   /// Sharpening is the one stage meant to reach outside skin, so it is off here.
@@ -30,7 +34,9 @@ struct ClassicCorrectorTests {
     let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
     let skinOnly = recipe(
       texture: ClassicRecipe.standard.textureAmount,
-      whitening: ClassicRecipe.standard.whiteningAmount)
+      whitening: ClassicRecipe.standard.whiteningAmount,
+      contrast: ClassicRecipe.standard.contrastAmount,
+      rosiness: ClassicRecipe.standard.rosinessAmount)
 
     let result = try await ClassicCorrector(recipe: skinOnly).render(photo, mask: mask)
 
@@ -90,6 +96,50 @@ struct ClassicCorrectorTests {
     #expect(after[otherPixel] == before[otherPixel])
   }
 
+  /// The user saw skin turn pale and milky: brighter, with its colour gone.
+  @Test func classicKeepsTheColorOfRealSkin() async throws {
+    let photo = try fixturePhoto("portrait")
+    let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
+
+    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+
+    let before = averageColor(try rgbaPixels(of: photo), width: photo.width, at: Self.rightCheek)
+    let after = averageColor(try rgbaPixels(of: result), width: photo.width, at: Self.rightCheek)
+    #expect(saturation(after) >= saturation(before))
+    #expect(luma(after) >= luma(before))
+  }
+
+  /// Black and white stay put, so contrast never clips.
+  @Test(arguments: [(0.0, 0), (0.25, -1), (0.75, 1), (1.0, 0)])
+  func contrastMovesSkinAwayFromMidGray(gray: Double, direction: Int) async throws {
+    let photo = try solidImage(width: width, height: height, gray: gray)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+
+    let result = try await ClassicCorrector(recipe: recipe(contrast: 0.5))
+      .render(photo, mask: mask)
+
+    let skinPixel = (height / 2 * width + width - 4) * 4
+    let before = Int(try rgbaPixels(of: photo)[skinPixel])
+    let change = Int(try rgbaPixels(of: result)[skinPixel]) - before
+    #expect(change.signum() == direction)
+  }
+
+  /// Skin gets redder, not yellower or brighter.
+  @Test func rosinessAddsRedWithoutChangingBrightness() async throws {
+    let photo = try solidImage(width: width, height: height, red: 0.8, green: 0.6, blue: 0.5)
+    let mask = SkinMask(image: try halfMask(width: width, height: height))
+
+    let result = try await ClassicCorrector(recipe: recipe(rosiness: 0.3))
+      .render(photo, mask: mask)
+
+    let skin = CGRect(x: width - 10, y: 10, width: 5, height: 5)
+    let before = averageColor(try rgbaPixels(of: photo), width: width, at: skin)
+    let after = averageColor(try rgbaPixels(of: result), width: width, at: skin)
+    #expect(after.red > before.red + 1)
+    #expect(after.blue == before.blue)
+    #expect(abs(luma(after) - luma(before)) <= 1)
+  }
+
   @Test func textureBringsFineDetailBackOnSkin() async throws {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
@@ -144,7 +194,7 @@ struct ClassicCorrectorTests {
     let noSmoothing = ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius, smoothingEpsilon: 1e-9,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, whiteningAmount: 0,
-      sharpenAmount: 0)
+      contrastAmount: 0, rosinessAmount: 0, sharpenAmount: 0)
 
     let result = try await ClassicCorrector(recipe: noSmoothing).render(photo, mask: mask)
 
@@ -164,5 +214,33 @@ struct ClassicCorrectorTests {
 
     #expect(ClassicCorrector.pixelRadius(fraction, width: 1080, height: 1620) == 1)
     #expect(ClassicCorrector.pixelRadius(fraction, width: 3024, height: 4032) == 3)
+  }
+
+  private struct AverageColor {
+    let red: Double
+    let green: Double
+    let blue: Double
+  }
+
+  /// Mean colour, 0...255, of the pixels inside `area` of an RGBA8 buffer.
+  private func averageColor(_ pixels: [UInt8], width: Int, at area: CGRect) -> AverageColor {
+    var sums = [0.0, 0.0, 0.0]
+    for y in Int(area.minY)..<Int(area.maxY) {
+      for x in Int(area.minX)..<Int(area.maxX) {
+        for channel in 0..<3 { sums[channel] += Double(pixels[(y * width + x) * 4 + channel]) }
+      }
+    }
+    let count = area.width * area.height
+    return AverageColor(red: sums[0] / count, green: sums[1] / count, blue: sums[2] / count)
+  }
+
+  /// 0 for gray, 1 for a pure colour.
+  private func saturation(_ color: AverageColor) -> Double {
+    let highest = max(color.red, color.green, color.blue)
+    return (highest - min(color.red, color.green, color.blue)) / highest
+  }
+
+  private func luma(_ color: AverageColor) -> Double {
+    0.299 * color.red + 0.587 * color.green + 0.114 * color.blue
   }
 }

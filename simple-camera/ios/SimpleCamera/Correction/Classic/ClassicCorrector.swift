@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import Metal
 
-/// Runs the classic recipe on the GPU: smoothing, texture and whitening where the skin mask
-/// is set, sharpening only where it is 0.
+/// Runs the classic recipe on the GPU: smoothing, texture, whitening and tone (contrast, then
+/// rosiness) where the skin mask is set, sharpening only where it is 0.
 nonisolated final class ClassicCorrector: Sendable {
   private let recipe: ClassicRecipe
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
@@ -128,6 +128,8 @@ extension ClassicCorrector {
     var detailRadius: Int32
     var textureAmount: Float
     var whiteningAmount: Float
+    var contrastAmount: Float
+    var rosinessAmount: Float
     var sharpenAmount: Float
 
     /// The recipe for a picture of this size, with its radii turned into pixels.
@@ -141,6 +143,8 @@ extension ClassicCorrector {
         ClassicCorrector.pixelRadius(recipe.detailRadius, width: width, height: height))
       textureAmount = recipe.textureAmount
       whiteningAmount = recipe.whiteningAmount
+      contrastAmount = recipe.contrastAmount
+      rosinessAmount = recipe.rosinessAmount
       sharpenAmount = recipe.sharpenAmount
     }
   }

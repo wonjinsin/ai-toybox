@@ -7,12 +7,19 @@ import UniformTypeIdentifiers
 
 /// Draws a solid sRGB image so tests need no checked-in photo for size and orientation checks.
 nonisolated func solidImage(width: Int, height: Int, gray: CGFloat = 0.5) throws -> CGImage {
+  try solidImage(width: width, height: height, red: gray, green: gray, blue: gray)
+}
+
+/// Draws a solid sRGB colour, for checks on what a correction does to skin tones.
+nonisolated func solidImage(
+  width: Int, height: Int, red: CGFloat, green: CGFloat, blue: CGFloat
+) throws -> CGImage {
   let context = try #require(
     CGContext(
       data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
       space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-  context.setFillColor(red: gray, green: gray, blue: gray, alpha: 1)
+  context.setFillColor(red: red, green: green, blue: blue, alpha: 1)
   context.fill(CGRect(x: 0, y: 0, width: width, height: height))
   return try #require(context.makeImage())
 }

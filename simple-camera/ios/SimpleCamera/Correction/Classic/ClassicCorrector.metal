@@ -10,6 +10,8 @@ struct ClassicParams {
   int detailRadius;
   float textureAmount;
   float whiteningAmount;
+  float contrastAmount;
+  float rosinessAmount;
   float sharpenAmount;
 };
 
@@ -51,10 +53,24 @@ static float3 addTexture(float3 smoothed, float3 rgb, float3 fine, float removed
   return smoothed + amount * removed * (rgb - fine);
 }
 
-// Lifts midtones toward white along a curve that keeps 0 and 1 where they are, so
-// whitening never clips highlights.
+// Brightens midtones along a curve that keeps black and white where they are. All channels grow
+// by the same factor, because lifting each one toward white on its own washes the colour out.
+// The brightest channel sets the factor, so it never clips and shifts the hue.
 static float3 whiten(float3 rgb, float amount) {
-  return rgb + amount * rgb * (1.0 - rgb);
+  return rgb * (1.0 + amount * (1.0 - max3(rgb.r, rgb.g, rgb.b)));
+}
+
+// Moves tones away from mid-gray along a curve that keeps black, mid-gray and white where they
+// are, so shading comes back without clipping. Amounts up to 1 keep tones in order.
+static float3 addContrast(float3 rgb, float amount) {
+  return rgb + amount * rgb * (1.0 - rgb) * (2.0 * rgb - 1.0);
+}
+
+// Strengthens the red that skin has over its own luma and takes the same luma out of green, so
+// skin looks healthier but not brighter. Blue stays, which keeps skin from turning yellow.
+static float3 addRosiness(float3 rgb, float amount) {
+  float red = amount * max(rgb.r - dot(rgb, kLumaWeights), 0.0);
+  return rgb + float3(red, -red * kLumaWeights.r / kLumaWeights.g, 0.0);
 }
 
 // Back to 8 bits. Premultiplied pixels must not exceed their alpha.
@@ -83,9 +99,10 @@ kernel void smoothHorizontal(device const uchar4 *photo [[buffer(0)]],
   rowMeans[gid.y * params.width + gid.x] = sum / float(hi - lo + 1);
 }
 
-// Pass 2: vertical box means, then the skin stages in order (mean-variance smoothing,
-// texture, whitening), blended in by the skin mask. Flat areas (low variance) move toward the
-// local mean; edges (high variance) stay. Writes to `corrected` so neighbours read unchanged.
+// Pass 2: vertical box means, then the skin stages in order (mean-variance smoothing, texture,
+// whitening, contrast, rosiness), blended in by the skin mask. Flat areas (low variance) move
+// toward the local mean; edges (high variance) stay. Writes to `corrected` so neighbours read
+// unchanged.
 kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
                         device const float4 *rowMeans [[buffer(1)]],
                         device const uchar *mask [[buffer(2)]],
@@ -115,7 +132,9 @@ kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
   float3 smoothed = smooth(rgb, mean.rgb, keep);
   float3 textured =
       addTexture(smoothed, rgb, fineMean(photo, gid, params), 1.0 - keep, params.textureAmount);
-  float3 skin = whiten(textured, params.whiteningAmount);
+  float3 whitened = whiten(textured, params.whiteningAmount);
+  float3 skin =
+      addRosiness(addContrast(whitened, params.contrastAmount), params.rosinessAmount);
   corrected[index] = premultipliedPixel(mix(rgb, skin, float(weight) / 255.0), source.a);
 }
 
