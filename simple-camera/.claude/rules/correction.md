@@ -100,11 +100,12 @@ nonisolated final class CorrectionPipeline: Sendable {
 - classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다. 지금 값은 임시다(2026-12-17, 인물
   사진 한 장과 그것을 어둡게, 밝게 바꾼 사진으로 정함).
 - 미백은 세 채널에 같은 비율을 곱한다. 채널마다 따로 올리면 피부색이 빠져 허여멀겋게 보인다(2026-12-17 사용자
-  피드백, `classicKeepsTheColorOfRealSkin`, `classicNeverPalesOrDarkensASkinTone`). 비율은 밝은 쪽이
-  더 커서 음영도 커지고(`classicDeepensTheShadingOfSkin`), 흰색에 가까워지면 0으로 줄어 하이라이트가 뭉치지
-  않는다(`highlightsOnBrightSkinStayApart`). 대신 아주 밝은 피부의 음영은 조금 준다. 중간 회색을 기준으로 벌리는 대비 곡선은 밝은 피부의
-  음영을 오히려 줄이고 어두운 피부를 더 어둡게 해서 쓰지 않는다. 혈색을 세게 주면 보정하지 않는 눈가와 색이
-  갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
+  피드백, `classicKeepsTheColorOfRealSkin`, `classicNeverPalesOrDarkensASkinTone`). 비율은 밝은 쪽이 더 커서
+  음영(대비)도 커지고(`classicDeepensTheShadingOfSkin`), 흰색에 가까워지면 0으로 줄어 하이라이트가 뭉치지
+  않는다(`highlightsOnBrightSkinStayApart`). 대신 가장 밝은 채널이 약 0.84를 넘는 피부는 음영이 준다(0.90에서
+  약 10%, 0.96에서 약 25%).
+- 중간 회색을 기준으로 벌리는 대비 곡선은 밝은 피부의 음영을 줄이고 어두운 피부를 더 어둡게 해서 쓰지 않는다.
+- 혈색을 세게 주면 보정하지 않는 눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
 
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는
