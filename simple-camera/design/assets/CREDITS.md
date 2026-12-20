@@ -6,8 +6,8 @@
 |---|---|---|
 | portrait.jpg | https://unsplash.com/photos/womens-face-WgE7mefgNmk | Unsplash License |
 
-## 앱에 넣는 그림
+## 앱에 넣는 사진
 
-| 파일 | 출처 | 쓰는 곳 |
-|---|---|---|
-| method-off.svg, method-classic.svg | 이 프로젝트에서 직접 그림(2026-12-20) | 카메라 방식 줄의 고정 그림(`ios/SimpleCamera/Resources/MethodSamples/`) |
+| 파일 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|
+| method-sample.jpg | https://stocksnap.io/photo/beauty-woman-6N8ZMJNQU6 (Authentic Stock, Openverse가 주는 600픽셀 미리보기) | CC0 1.0 | 카메라 방식 줄의 고정 예시(`ios/SimpleCamera/Resources/MethodSamples/`) |

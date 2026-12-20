@@ -39,17 +39,17 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 
 ## 카메라 방식 예시 그림
 
-카메라 화면의 방식 줄(없음, classic)은 앱에 넣어 둔 캐릭터 그림을 보여 준다
-(`SimpleCamera/Resources/MethodSamples/`). 원본은 `../design/assets/method-*.svg`이고, 고치면 PNG를 다시 만든다.
+카메라 화면의 방식 줄(없음, classic)은 앱에 넣어 둔 고정 사진을 보여 준다
+(`SimpleCamera/Resources/MethodSamples/`, git에 넣는다). classic 레시피를 바꾸면 다시 만든다.
 
 ```sh
-for m in off classic; do
-  sips -s format png "../design/assets/method-$m.svg" --out "SimpleCamera/Resources/MethodSamples/method-$m.png"
-done
+./scripts/make-method-samples.sh   # 예시 사진의 원본과 지금 classic 결과를 같은 자리에서 자른다
 ```
 
-- 실제 보정 결과가 아니라 차이를 알아보기 쉽게 그린 그림이다. classic 레시피를 바꿔도 다시 만들지 않는다.
-- 방식을 더하면 그림도 하나 더한다. 없으면 `MethodSampleTests`가 실패한다.
+- 예시 사진은 `../design/assets/method-sample.jpg`다(출처는 그 폴더의 `CREDITS.md`).
+- 임시 폴더에서 만들므로 `../compare-set/`은 건드리지 않는다.
+- 방식을 더하면 그 방식의 그림도 더한다. 스크립트가 쓰는 `CompareSetExport`는 지금 classic 결과만 만들므로
+  함께 늘려야 한다. 그림이 없으면 `MethodSampleTests`가 실패한다.
 
 ## 비교 세트
 

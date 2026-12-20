@@ -1,7 +1,7 @@
 import UIKit
 
-/// The camera's method row shows one fixed drawing per method instead of the live picture:
-/// redoing the correction for the row would cost the preview time and memory.
+/// The camera's method row shows one fixed photo per method, as shot and corrected, instead of the
+/// live picture: redoing the correction for the row would cost the preview time and memory.
 enum MethodSample {
   /// `nil` when the app has no sample for `method`.
   static func picture(for method: CorrectionMethod) -> CGImage? {
