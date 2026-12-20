@@ -35,7 +35,18 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 
 - 디자인 토큰 테스트는 `../DESIGN.md`를 Mac 디스크에서 직접 읽는다. 그래서 시뮬레이터에서만
   통과하고 실기기에서는 실패한다.
-- 카메라, 실시간 보정, 30fps는 시뮬레이터로 확인할 수 없다. 실기기에서 확인한다.
+- 카메라, 실시간 보정, 미리보기 프레임 수는 시뮬레이터로 확인할 수 없다. 실기기에서 확인한다.
+
+## 카메라 방식 예시 그림
+
+카메라 화면의 방식 줄(없음, classic)은 앱에 넣어 둔 고정 그림을 보여 준다
+(`SimpleCamera/Resources/MethodSamples/`, git에 넣는다). classic 레시피를 바꾸면 다시 만든다.
+
+```sh
+./scripts/make-method-samples.sh   # 테스트 인물 사진의 원본과 지금 classic 결과를 같은 자리에서 자른다
+```
+
+- 방식을 더하면 이 스크립트에도 한 줄 더한다. 빠뜨리면 `MethodSampleTests`가 실패한다.
 
 ## 비교 세트
 

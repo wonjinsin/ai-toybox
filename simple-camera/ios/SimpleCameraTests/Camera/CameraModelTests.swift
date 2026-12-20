@@ -435,37 +435,4 @@ struct CameraModelTests {
 
     #expect(!model.isComparing)
   }
-
-  // MARK: Method thumbnails
-
-  @Test func liveSnapshotsBecomeMethodThumbnails() async throws {
-    let snapshot = try noisyImage(width: 480, height: 640)
-    let mask = SkinMask(image: try halfMask(width: 48, height: 64))
-    let provider = RecordingSkinMaskProvider(mask: mask)
-    let model = makeModel(
-      cameraSession: RecordingCameraSession(snapshots: [snapshot]), provider: provider)
-    #expect(model.thumbnail(for: .classic) == nil)
-
-    await model.renderMethodThumbnails()
-
-    let plain = try #require(model.thumbnail(for: .off))
-    let classic = try #require(model.thumbnail(for: .classic))
-    #expect(try rgbaPixels(of: classic) != rgbaPixels(of: plain))
-    // Classic ran on the snapshot itself, then the result was shrunk.
-    #expect(await provider.requestedSizes == [CGSize(width: 480, height: 640)])
-  }
-
-  @Test func failedClassicThumbnailQuietlyShowsThePlainSnapshot() async throws {
-    let snapshot = try noisyImage(width: 48, height: 64)
-    let model = makeModel(
-      cameraSession: RecordingCameraSession(snapshots: [snapshot]),
-      provider: RecordingSkinMaskProvider(mask: nil, failingWith: AppError(.modelMissing)))
-
-    await model.renderMethodThumbnails()
-
-    let plain = try #require(model.thumbnail(for: .off))
-    let classic = try #require(model.thumbnail(for: .classic))
-    #expect(try rgbaPixels(of: classic) == rgbaPixels(of: plain))
-    #expect(model.failure == nil)
-  }
 }

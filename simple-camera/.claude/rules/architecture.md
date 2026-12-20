@@ -41,8 +41,9 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | `.../Correction/Classic/` | `ClassicRecipe`, Metal 셰이더와 실행 | MediaPipe 호출 |
 | `SimpleCamera/Shared/` | `AppError`, 로그 카테고리 | 제품 판단, 화면 문구 |
 | `SimpleCamera/Resources/Models/` | 내려받은 모델 파일(git 제외) | 손으로 만든 파일 |
+| `SimpleCamera/Resources/MethodSamples/` | 카메라 방식 줄의 고정 예시 그림(스크립트로 만듦) | 실제 지인 얼굴 사진, 상용 앱 결과 |
 | `SimpleCameraTests/` | 위와 같은 폴더 구조, `Fixtures/` | 앱 코드 |
-| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트 classic 결과 만들기, 설치 순서 | 생성된 xcodeproj |
+| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트 classic 결과와 방식 예시 그림 만들기, 설치 순서 | 생성된 xcodeproj |
 
 ## 모든 변경에 적용되는 규칙
 
@@ -58,7 +59,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 6. 영역을 넘는 오류는 `AppError` 하나다. 사용자에게 보이는 문구는 화면 쪽이 정한다.
 7. 상용 앱의 값·LUT·셰이더·모델, 고르는 색감 필터, 얼굴 인식 표시, 강도 조절, 다크 모드는
    만들지 않는다(spec).
-8. 완료는 실제로 돌린 확인만 주장한다. 시뮬레이터 통과는 카메라와 30fps를 증명하지 않는다.
+8. 완료는 실제로 돌린 확인만 주장한다. 시뮬레이터 통과는 카메라와 미리보기 프레임 수를 증명하지 않는다.
 
 ## 결정 기록 (harness-flow setup의 Go 기준서 → 이 앱)
 
@@ -78,8 +79,8 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | persistence, transactions | 해당 없음 | DB 없음, UserDefaults 단일 값. 함께 써야 할 값이 생기면 |
 | when/ 8개 | 해당 없음 | chi, zerolog, http-middleware, database-sql, ent-*, postgresql 안 씀 |
 
-실시간 프레임 경로는 Task 7에서 임시 구조로 정했다. 실기기에서 잰 뒤 결정으로 바꾼다
-(concurrency.md 실시간 프레임 경로).
+실시간 프레임 경로는 프레임과 그 마스크를 짝짓는 구조다. 실기기에서 잰 뒤 사용자가 초당 약 28프레임이면
+된다고 정했다(2026-12-20, concurrency.md 실시간 프레임 경로).
 
 ## 검증과 한계
 
@@ -108,4 +109,6 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 - 2026-12-17: Xcode 27.3(27C47)에서 전체 테스트를 다시 돌렸다. 새 Xcode에 Metal 컴파일 도구가 없어, 맥에
   남아 있던 27.2용 도구로 빌드했다. 실시간 미리보기를 프레임과 마스크 짝짓기로 바꿨고(concurrency.md),
   실기기 측정은 아직이다.
+- 2026-12-20 실기기(iPhone 13, iOS 27.2.1): 짝짓기 미리보기를 쟀고(초당 28.2프레임, concurrency.md), 사용자가
+  classic으로 고개를 움직여 보고 "괜찮다"고 했다. 전면 미러링과 저장 범위 = 미리보기 범위는 아직 보지 않았다.
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

@@ -79,8 +79,6 @@ struct CameraView: View {
         }
       sheet
     }
-    // Lives as long as the camera is on screen; the editor and permission screen end it.
-    .task { await model.renderMethodThumbnails() }
     // The grouped band behind the sheet's top corners keeps the photo frame uncovered.
     .background(Palette.grouped.color)
     .ignoresSafeArea(edges: .top)
@@ -98,7 +96,8 @@ struct CameraView: View {
   private var sheet: some View {
     VStack(spacing: 0) {
       MethodPicker(
-        selected: model.selectedMethod, thumbnail: model.thumbnail(for:), onSelect: model.select
+        selected: model.selectedMethod, thumbnail: MethodSample.picture(for:),
+        onSelect: model.select
       )
       .padding(.top, MethodPicker.sheetTopPadding)
       Spacer(minLength: 0)

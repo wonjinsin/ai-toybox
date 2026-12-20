@@ -4,7 +4,7 @@ import SwiftUI
 /// The correction method row: one photo thumbnail per method, in `CorrectionMethod` order.
 struct MethodPicker: View {
   let selected: CorrectionMethod
-  /// `nil` draws an empty grouped square, as on the camera before the first live snapshot.
+  /// `nil` draws an empty grouped square.
   let thumbnail: (CorrectionMethod) -> CGImage?
   let onSelect: (CorrectionMethod) -> Void
 

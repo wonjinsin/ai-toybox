@@ -8,7 +8,7 @@ import MediaPipeTasksVision
 nonisolated final class MediaPipeLiveSkinMaskProvider: LiveSkinMaskProvider,
   @unchecked Sendable  // `tasks`, `pending`, `isBuilding` are touched only on `queue`; rest is let.
 {
-  /// Longest side frames are analysed at. Faces are still found this small (the live snapshot
+  /// Longest side frames are analysed at. Faces are still found this small (the live frame
   /// test), and the mask is built on the CPU for every answered frame.
   static let analysisSize = 640
 

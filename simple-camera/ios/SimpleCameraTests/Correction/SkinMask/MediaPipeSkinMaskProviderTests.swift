@@ -56,19 +56,6 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
-  /// The camera's method thumbnails run classic on live snapshots this small.
-  @Test func faceIsFoundAtLiveSnapshotSize() async throws {
-    let snapshot = Thumbnail.make(
-      from: try fixturePhoto("portrait"),
-      maxPixelSize: SnapshotMaker.pixelSize)
-    let provider = MediaPipeSkinMaskProvider(bundle: .main)
-
-    let mask = try #require(try await provider.skinMask(for: snapshot))
-
-    let (x, y) = Portrait.skin[1]
-    #expect(try maskValue(mask.image, x: x, y: y) >= skinWeight)
-  }
-
   /// The live preview sends camera frames through MediaPipe's live-stream mode.
   @Test(.timeLimit(.minutes(1)))
   func liveFrameOfAPortraitGetsASkinMask() async throws {

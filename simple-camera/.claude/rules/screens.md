@@ -183,6 +183,7 @@ final class EditModel {
 - 방식 줄은 `Design/MethodPicker`로 그리고, 썸네일이 시트 위에서 56pt에 오도록 두 화면 모두
   `MethodPicker.sheetTopPadding`을 쓴다(DESIGN.md "같은 줄이 같은 자리"). 편집 화면과 같은
   `MethodStore`를 쓴다. 편집 화면을 닫으면 그 화면에서 고른 방식을 다시 읽는다.
-- 썸네일은 비디오 출력에서 약 1초마다 받은 스냅샷(긴 변 640)에 방식마다 `pipeline.apply`를
-  돌린 결과다. 첫 스냅샷 전에는 빈 회색 칸이고, 실패한 방식은 평범한 스냅샷 썸네일이 된다
-  (로그 없음, errors-logging.md 예외).
+- 카메라의 방식 썸네일은 앱에 넣어 둔 고정 그림이다(`MethodSample`, `Resources/MethodSamples/`. 사용자 결정,
+  2026-12-20). 전에는 1초마다 실시간 화면을 찍어 다시 보정했다. 그림은 `scripts/make-method-samples.sh`가 같은
+  인물 사진의 원본과 실제 classic 결과에서 자른다. classic 레시피를 바꾸면 다시 만든다. 편집 화면의 썸네일은
+  그대로 고른 사진의 결과다.

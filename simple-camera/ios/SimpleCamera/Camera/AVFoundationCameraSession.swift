@@ -60,10 +60,6 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     }
   }
 
-  func snapshots() -> AsyncStream<CGImage> {
-    frameRouter.snapshotMaker.snapshots()
-  }
-
   func capturePhoto() async throws -> Data {
     try await withCheckedThrowingContinuation { continuation in
       queue.async {
@@ -126,8 +122,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     }
   }
 
-  /// Upright, and mirrored for the front camera like a mirror, so the preview, the snapshots
-  /// and the saved photo all match. Connections are new after every camera change.
+  /// Upright, and mirrored for the front camera like a mirror, so the preview and the saved
+  /// photo match. Connections are new after every camera change.
   private func orientOutputs(for position: CameraPosition) {
     for output in [photoOutput, videoOutput] as [AVCaptureOutput] {
       guard let connection = output.connection(with: .video) else { continue }

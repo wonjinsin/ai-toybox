@@ -16,10 +16,10 @@ paths:
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
 | 실시간 보정(프레임과 마스크 짝, 답이 없을 때 원본, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
 | 미리보기 그리기(덮어 채우기, 방향) | `PreviewDrawerTests`, 작은 프레임에 표시 점, 그리는 곳은 `MTKView`와 같은 `CAMetalLayer` drawable(픽셀 버퍼 텍스처는 위아래가 반대로 나온다) | 시뮬레이터 |
-| 카메라 미리보기·촬영, 30fps | 직접 조작, Instruments | 실기기만 |
+| 카메라 미리보기·촬영, 프레임 수 | 직접 조작, Instruments | 실기기만 |
 
 - 실기기 확인은 plan의 해당 체크 항목에 날짜와 기기 이름을 적는다.
-- 증거는 주장과 맞춘다. 시뮬레이터 통과는 카메라, 30fps, 실제 사진 보관함 저장을 증명하지 않는다.
+- 증거는 주장과 맞춘다. 시뮬레이터 통과는 카메라, 미리보기 프레임 수, 실제 사진 보관함 저장을 증명하지 않는다.
 
 ## 규칙
 
@@ -29,7 +29,7 @@ paths:
   사진 출처는 `Fixtures/CREDITS.md`에 적는다. 실제 지인 얼굴 사진은 넣지 않는다.
 - 대역은 프로토콜마다 작은 actor 하나로 만든다. 결과와 저장 상태를 보고, 호출 횟수는
   동작을 지킬 때만 본다(예: off면 얼굴 인식을 돌리지 않는다). 카메라는 `RecordingCameraSession`
-  이다. 권한 거부, 카메라 없음, 찍힌 사진 데이터, 촬영 실패, 실시간 스냅샷을 init 인자로 고르고,
+  이다. 권한 거부, 카메라 없음, 찍힌 사진 데이터, 촬영 실패를 init 인자로 고르고,
   세션이 받은 호출 순서를 `calls`로 본다. 미리보기에 알린 방식은 `previewMethods`로 본다.
 - 실시간 보정이 보여 준 그림은 `ShownPictures`로 받는다. 보정한 프레임은 나중에 다른 큐에서 나오므로
   `next()`로 기다린다. `RecordingLiveSkinMaskProvider`는 `answer(_:with:)`를 부를 때까지 답을 쥐고 있어,
