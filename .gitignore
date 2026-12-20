@@ -7,3 +7,6 @@ settings.local.json
 
 # harness-flow folders in any path
 harness-flow/
+
+# simple-camera: local before/after comparison photos (may contain real faces)
+simple-camera/compare-set/

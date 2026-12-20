@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T00:00:00+09:00",
+  "title": "Design System: simple-camera",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "grouped": {
+        "role": "neutral",
+        "displayName": "System Gray",
+        "canonical": "#F2F2F7",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#A5A5A8",
+          "#C9C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "label": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "label-2": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#636366",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#A5A5A7",
+          "#C9C9CB",
+          "#EEEEEF"
+        ]
+      },
+      "separator": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#E5E5EA",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#A5A5A8",
+          "#C9C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Rose Accent",
+        "canonical": "#E0245E",
+        "tonalRamp": [
+          "#1E0006",
+          "#4A0319",
+          "#7D022E",
+          "#B21247",
+          "#DE3C65",
+          "#F6768D",
+          "#FEB1BB",
+          "#FFE8EA"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "On Accent",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Photo Scrim",
+        "canonical": "rgba(0, 0, 0, 0.55)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "hud": {
+        "role": "neutral",
+        "displayName": "HUD Charcoal",
+        "canonical": "rgba(28, 28, 30, 0.9)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title2": {
+        "displayName": "Title 2",
+        "purpose": "iOS Title 2 (+bold). 권한 화면 제목."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "iOS Headline. 편집 내비 제목, 주 버튼 글자."
+      },
+      "subheadline": {
+        "displayName": "Subheadline",
+        "purpose": "iOS Subheadline. 권한 화면 설명."
+      },
+      "subheadline-strong": {
+        "displayName": "Subheadline Strong",
+        "purpose": "iOS Subheadline (+semibold). 저장 캡슐, 저장 HUD, 보조 텍스트 버튼."
+      },
+      "footnote-strong": {
+        "displayName": "Footnote Strong",
+        "purpose": "iOS Footnote (+semibold). 원본 배지."
+      },
+      "caption": {
+        "displayName": "Caption 1",
+        "purpose": "iOS Caption 1 (+medium). 선택되지 않은 보정 방식 라벨."
+      },
+      "caption-strong": {
+        "displayName": "Caption 1 Strong",
+        "purpose": "iOS Caption 1 (+bold). 선택된 보정 방식 라벨."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hud-ambient",
+        "value": "0 6px 18px rgba(0, 0, 0, 0.18)",
+        "purpose": "저장 HUD 전용. 시스템의 유일한 그림자."
+      },
+      {
+        "name": "selection-ring",
+        "value": "0 0 0 2px var(--bg), 0 0 0 4px var(--accent)",
+        "purpose": "선택된 보정 방식 썸네일의 2pt 흰 틈 + 2pt 강조색 링 (그림자가 아닌 테두리)."
+      },
+      {
+        "name": "album-hairline",
+        "value": "0 0 0 1px var(--separator)",
+        "purpose": "앨범 썸네일의 1pt 헤어라인 (테두리)."
+      },
+      {
+        "name": "shutter-ring",
+        "value": "inset 0 0 0 4px var(--accent)",
+        "purpose": "셔터의 4pt 강조색 링 (테두리)."
+      }
+    ],
+    "materials": [
+      {
+        "name": "scrim-blur",
+        "value": "background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(16px)",
+        "purpose": "사진 위에 뜨는 원형 버튼의 바탕."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--accent); outline-offset: 2px",
+        "purpose": "HTML 시안의 키보드 포커스 표시. 앱에서는 시스템 포커스를 따른다."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "iphone-reference",
+        "value": "390x844pt"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Correction Method Picker",
+      "kind": "custom",
+      "refersTo": "method-thumb",
+      "description": "시그니처. 썸네일로 보정 방식을 고르는 줄. 왼쪽 정렬, 방식이 늘면 가로 스크롤. 강도 조절 없음.",
+      "html": "<div class=\"ds-methods\" role=\"radiogroup\" aria-label=\"보정 방식\"><button class=\"ds-method\" role=\"radio\" aria-checked=\"false\"><span class=\"ds-thumb\"></span>없음</button><button class=\"ds-method\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-thumb\"></span>classic</button></div>",
+      "css": ".ds-methods { display: flex; gap: 14px; padding: 4px 24px; overflow-x: auto; background: var(--bg, #FFFFFF); } .ds-method { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 12px; font-weight: 500; color: var(--label-2, #636366); } .ds-thumb { width: 56px; height: 56px; border-radius: 12px; background: var(--separator, #E5E5EA); } .ds-method[aria-checked=\"true\"] { color: var(--accent, #E0245E); font-weight: 700; } .ds-method[aria-checked=\"true\"] .ds-thumb { box-shadow: 0 0 0 2px var(--bg, #FFFFFF), 0 0 0 4px var(--accent, #E0245E); } .ds-method:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Shutter",
+      "kind": "button",
+      "refersTo": "shutter",
+      "description": "촬영 줄 가운데의 76pt 셔터. 4pt 강조색 링 안 58pt 원판 (기본형, 개선 후보).",
+      "html": "<button class=\"ds-shutter\" aria-label=\"촬영\"><span></span></button>",
+      "css": ".ds-shutter { width: 76px; height: 76px; border-radius: 38px; border: 0; padding: 0; background: none; cursor: pointer; box-shadow: inset 0 0 0 4px var(--accent, #E0245E); display: flex; align-items: center; justify-content: center; } .ds-shutter span { width: 58px; height: 58px; border-radius: 29px; background: var(--accent, #E0245E); } .ds-shutter:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Hold-to-Compare Button",
+      "kind": "button",
+      "refersTo": "icon-button-floating",
+      "description": "사진 위 오른쪽 아래에 뜨는 44pt 원. 누르고 있는 동안 원본을 보여 주며 흰 바탕으로 바뀐다.",
+      "html": "<button class=\"ds-icon-float\" aria-label=\"누르고 있는 동안 원본 보기\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 3.5a8.5 8.5 0 0 0 0 17z\" fill=\"currentColor\" stroke=\"none\"/></svg></button>",
+      "css": ".ds-icon-float { width: 44px; height: 44px; border-radius: 22px; border: 0; padding: 0; cursor: pointer; background: var(--scrim, rgba(0, 0, 0, 0.55)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #FFFFFF; display: flex; align-items: center; justify-content: center; } .ds-icon-float:active, .ds-icon-float[aria-pressed=\"true\"] { background: #FFFFFF; color: var(--label, #111111); } .ds-icon-float:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Camera Flip Button",
+      "kind": "button",
+      "refersTo": "icon-button-round",
+      "description": "촬영 줄 오른쪽의 48pt 회색 원 (전면·후면 전환).",
+      "html": "<button class=\"ds-icon-round\" aria-label=\"전면·후면 카메라 전환\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 8.5A1.5 1.5 0 0 1 4.5 7h2.6l1.4-2h7l1.4 2h2.6A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M8.9 12.4a3.2 3.2 0 0 1 5.7-1.7M14.9 9.3v1.6h-1.6\"/><path d=\"M15.1 13.6a3.2 3.2 0 0 1-5.7 1.7M9.1 16.7v-1.6h1.6\"/></svg></button>",
+      "css": ".ds-icon-round { width: 48px; height: 48px; border-radius: 24px; border: 0; padding: 0; cursor: pointer; background: var(--grouped, #F2F2F7); color: var(--label, #111111); display: flex; align-items: center; justify-content: center; } .ds-icon-round:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "전체 폭 50pt 강조색 캡슐 (권한 화면 '설정 열기').",
+      "html": "<button class=\"ds-btn-primary\">설정 열기</button>",
+      "css": ".ds-btn-primary { width: 100%; height: 50px; border-radius: 25px; border: 0; cursor: pointer; background: var(--accent, #E0245E); color: var(--on-accent, #FFFFFF); font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 17px; font-weight: 600; } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Text Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "바탕 없는 강조색 글자 버튼, 높이 44pt.",
+      "html": "<button class=\"ds-btn-secondary\">앨범 사진 보정하기</button>",
+      "css": ".ds-btn-secondary { height: 44px; padding: 0 16px; border: 0; background: none; cursor: pointer; color: var(--accent, #E0245E); font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 15px; font-weight: 600; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Save Capsule",
+      "kind": "button",
+      "refersTo": "button-save",
+      "description": "편집 내비 오른쪽의 34pt 캡슐(히트 영역 44pt). 저장 뒤에는 회색 비활성 '저장됨'.",
+      "html": "<button class=\"ds-btn-save\">저장</button> <button class=\"ds-btn-save\" disabled>저장됨</button>",
+      "css": ".ds-btn-save { position: relative; height: 34px; padding: 0 16px; border-radius: 17px; border: 0; cursor: pointer; background: var(--accent, #E0245E); color: var(--on-accent, #FFFFFF); font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 15px; font-weight: 600; } .ds-btn-save::after { content: \"\"; position: absolute; inset: -5px 0; } .ds-btn-save:disabled { background: var(--grouped, #F2F2F7); color: var(--label-2, #636366); cursor: default; } .ds-btn-save:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
+    },
+    {
+      "name": "Original Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "원본 비교 중에만 뜨는 30pt 상태 캡슐.",
+      "html": "<span class=\"ds-badge\" role=\"status\">원본</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; background: var(--hud, rgba(28, 28, 30, 0.9)); color: #FFFFFF; font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; }"
+    },
+    {
+      "name": "Save HUD",
+      "kind": "custom",
+      "refersTo": "hud",
+      "description": "저장 완료를 알리는 44pt 캡슐. 시스템에서 유일하게 그림자를 가진다.",
+      "html": "<div class=\"ds-hud\" role=\"status\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l5 5 9-10\"/></svg>사진 보관함에 저장됨</div>",
+      "css": ".ds-hud { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--hud, rgba(28, 28, 30, 0.9)); color: #FFFFFF; font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Well-Made Standard",
+    "overview": "뷰티 카메라의 표준 구성(위 3:4 미리보기, 아래 흰 시트, 가운데 셔터)을 그대로 쓰고, 정렬과 간격과 디테일로 완성도를 낸다. 장식적인 비유나 독특한 세계관은 없다. 화면의 주인공은 사진이고, UI는 흰 시트 한 장과 강조색 하나로 끝난다.\n\n완성도 기준은 SODA, BeautyPlus, B612다. 나란히 놓았을 때 정렬, 간격, 디테일이 밀리지 않아야 하지만 그 앱들의 배치, 아이콘, 색은 가져오지 않는다. 피하는 인상은 둘이다: 아이폰 기본 카메라와 똑같아 보이는 것, 개발자 테스트 도구처럼 보이는 것. 이전 시안(검은 OLED 바탕, 살구색 강조, 강도 슬라이더)은 사용자가 거절했고, 이 문서는 그것을 처음부터 대체한다.",
+    "keyCharacteristics": [
+      "사진이 화면 위 520pt(3:4)를 채우고, 보이는 범위가 곧 저장 범위다.",
+      "흰 시트와 시스템 회색 위 검정 글자, 강조색은 장미빛 핑크 하나.",
+      "보정은 썸네일로 방식을 고르기만 한다. 강도 조절이 없다.",
+      "SF Pro와 iOS 글자 스타일, SF Symbols 선 아이콘.",
+      "평면에 가깝다. 깊이는 흰 면과 회색 띠의 톤 차이로 내고, 그림자는 저장 HUD 하나뿐이다."
+    ],
+    "rules": [
+      {
+        "name": "The One Rose Rule",
+        "body": "강조색은 고른 것과 누를 것에만 쓴다. 장식, 배경 면, 사진 위에는 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Untinted Frame Rule",
+        "body": "사진 위에는 원본 비교 버튼, 원본 배지, 저장 HUD만 뜬다. 색 틴트, 그라디언트, 시트는 사진을 덮지 않는다. 사진이 바뀌는 것은 보정 결과뿐이다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Frame Is the Save Rule",
+        "body": "미리보기에 보이는 범위와 저장되는 범위가 같다. 시트, 버튼 줄, 틴트가 3:4 프레임을 가리지 않는다.",
+        "section": "layout"
+      },
+      {
+        "name": "The Shared Edge Rule",
+        "body": "썸네일 줄, 촬영 줄, 사진 위 원본 비교 버튼은 같은 24pt 가장자리를 쓴다. 원본 비교 버튼의 오른쪽 끝은 전환 버튼의 오른쪽 끝과 일직선이다.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "시트, 썸네일, 버튼에는 그림자를 주지 않는다. 그림자는 사진 위에 잠깐 떴다 사라지는 저장 HUD만 가진다.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Pick, Don't Dial Rule",
+        "body": "보정은 방식을 고르기만 한다. 슬라이더, 약·중·강 단계, 숫자 값을 두지 않는다.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do 미리보기를 화면 맨 위 0~520pt(3:4)에 두고, 흰 시트를 520pt(편집 화면은 620pt)에서 시작한다.",
+      "Do 보정 방식은 56pt 썸네일 줄로 보여 주고, 왼쪽 정렬하며, 방식이 늘면 가로 스크롤로 받는다.",
+      "Do 선택 상태는 2pt 흰 틈 + 2pt `accent`(#E0245E) 링과 `accent` 700 라벨로 표시한다.",
+      "Do 썸네일 줄, 촬영 줄, 원본 비교 버튼을 24pt 가장자리에 맞춘다.",
+      "Do 편집 화면에서 앨범 사진을 자르지 않고 contain으로 보여 준다.",
+      "Do 모든 터치 영역을 44pt 이상으로 둔다."
+    ],
+    "donts": [
+      "Don't 강도 슬라이더나 약·중·강 단계를 넣지 않는다.",
+      "Don't 얼굴 인식 여부를 화면에 표시하지 않는다.",
+      "Don't 1단계 화면에 색감 필터(LUT) 줄을 넣지 않는다. 나중 단계에서 다시 추가할 수 있다.",
+      "Don't 강조색을 장식, 배경 면, 사진 위에 쓰지 않는다. 강조색 글자는 흰 바탕에만 둔다(`grouped` 위에서는 4.11:1로 기준 미달).",
+      "Don't 사진 위에 색 틴트, 그라디언트, 시트를 겹치지 않는다.",
+      "Don't 아이폰 기본 카메라와 똑같아 보이게 만들지 않는다.",
+      "Don't 개발자 테스트 도구처럼 보이게 만들지 않는다. 보정 방식을 맨 텍스트 목록으로 늘어놓지 않는다.",
+      "Don't SODA, BeautyPlus, B612의 화면 배치, 아이콘, 색을 가져오지 않는다. 완성도만 기준으로 삼는다."
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+import Foundation
+import Testing
+
+@testable import SimpleCamera
+
+struct MediaPipeTasksTests {
+  private final class TestBundleToken {}
+
+  @Test func bothModelsLoadFromTheAppBundle() throws {
+    _ = try MediaPipeTasks(bundle: .main)
+  }
+
+  @Test func segmenterSkinCategoriesAreBodyAndFaceSkin() throws {
+    let labels = try MediaPipeTasks(bundle: .main).imageSegmenter.labels
+
+    #expect(SkinRegion.skinCategories.map { labels[$0] } == ["body-skin", "face-skin"])
+  }
+
+  @Test func bundleWithoutModelsThrowsModelMissing() {
+    let bundleWithoutModels = Bundle(for: TestBundleToken.self)
+
+    #expect(throws: AppError(.modelMissing)) {
+      try MediaPipeTasks(bundle: bundleWithoutModels)
+    }
+  }
+}

@@ -1,0 +1,127 @@
+---
+paths:
+  - "ios/SimpleCamera/Correction/**"
+  - "ios/SimpleCameraTests/Correction/**"
+---
+# Correction: 보정 방식, 마스크, classic
+
+## 보정 방식 목록
+- 규칙: 방식은 `CorrectionMethod` 하나에 둔다. 선언 순서가 화면 순서, 기본값은 classic,
+  화면 이름(`title`)도 여기다. 새 방식은 case 하나와 컴파일러가 요구하는 switch를 고치고,
+  카메라 방식 줄의 고정 그림을 하나 더한다(`Resources/MethodSamples/`, ios/README.md. 없으면
+  `MethodSampleTests`가 실패한다).
+- 기억: 모르는 저장값(지운 방식, 빈 값)은 기본값으로 돌아간다. 저장 형식은 rawValue.
+  끄기는 `off`다. `none`은 Optional의 `.none`과 헷갈린다.
+- 확인: 모르는 ID 테스트, 목록 순서 테스트.
+
+```swift
+// Correction/CorrectionMethod.swift
+nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
+  case off
+  case classic
+
+  static let defaultMethod: CorrectionMethod = .classic
+
+  /// Restores a remembered ID. An ID this build does not know falls back to the default.
+  init(storedID: String?) {
+    self = storedID.flatMap(CorrectionMethod.init(rawValue:)) ?? .defaultMethod
+  }
+
+  var title: String {
+    switch self {
+    case .off: "없음"
+    case .classic: "classic"
+    }
+  }
+}
+```
+
+## 파이프라인 (앨범 편집과 촬영이 같이 쓴다)
+
+- 규칙: `apply(_:to:)`가 순서를 정한다. off면 그대로, classic이면 마스크를 구하고, 얼굴이
+  없으면 그대로, 있으면 classic을 실행한다. 단계 사이에서 취소를 확인한다.
+- 실패 경로: 얼굴 없음은 오류가 아니고 입력을 그대로 돌려준다. 모델 파일이 없으면
+  provider가 `AppError(.modelMissing)`을 던진다.
+- 확인: `photoWithoutFaceComesBackUnchanged`, `offNeverRunsFaceDetection`(testing.md).
+
+```swift
+// Correction/SkinMask/SkinMask.swift
+/// Per-pixel skin weight (0 = untouched, 1 = full correction) covering the whole photo.
+/// It may be smaller than the photo; the corrector stretches it to the photo's size.
+nonisolated struct SkinMask: Sendable {
+  let image: CGImage
+}
+
+// Correction/SkinMask/SkinMaskProvider.swift
+/// Finds skin in one still photo. Returns nil when the photo has no face.
+nonisolated protocol SkinMaskProvider: Sendable {
+  func skinMask(for photo: CGImage) async throws -> SkinMask?
+}
+
+// Correction/CorrectionPipeline.swift
+nonisolated final class CorrectionPipeline: Sendable {
+  private let skinMaskProvider: any SkinMaskProvider
+  private let classicCorrector: ClassicCorrector
+
+  init(skinMaskProvider: any SkinMaskProvider, classicCorrector: ClassicCorrector) {
+    self.skinMaskProvider = skinMaskProvider
+    self.classicCorrector = classicCorrector
+  }
+
+  @concurrent
+  func apply(_ method: CorrectionMethod, to photo: CGImage) async throws -> CGImage {
+    switch method {
+    case .off:
+      return photo
+    case .classic:
+      guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
+        return photo  // No face: phase 1 never corrects.
+      }
+      try Task.checkCancellation()
+      return try await classicCorrector.render(photo, mask: mask)
+    }
+  }
+}
+```
+
+## 누가 무엇을 정하나
+| 판단 | 주인 |
+|---|---|
+| 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술) | `SkinMask/SkinRegion.swift` 상수 |
+| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `SkinMask/SkinMaskBuilder.swift` |
+| 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
+| 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
+| classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
+| 스무딩·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만 | `Classic/`의 Metal 셰이더 |
+| 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
+
+- 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
+  `MediaPipeTasksTests`가 모델의 label 이름과 맞는지 확인한다.
+- 마스크는 분석 크기로 만들고 사진 크기로 늘리는 일은 corrector가 한다. 사진마다 큰 마스크를
+  만들지 않기 위해서다.
+- classic 값은 Task 4 비교 세트로 정한다. 상용 앱 설정값을 쓰지 않는다. 지금 값은 임시다(2026-12-17, 인물
+  사진 한 장과 그것을 어둡게, 밝게 바꾼 사진으로 정함).
+- 미백은 세 채널에 같은 비율을 곱한다. 채널마다 따로 올리면 피부색이 빠져 허여멀겋게 보인다(2026-12-17 사용자
+  피드백, `classicKeepsTheColorOfRealSkin`, `classicNeverPalesOrDarkensASkinTone`). 비율은 밝은 쪽이 더 커서
+  음영(대비)도 커지고(`classicDeepensTheShadingOfSkin`), 흰색에 가까워지면 0으로 줄어 하이라이트가 뭉치지
+  않는다(`highlightsOnBrightSkinStayApart`). 대신 가장 밝은 채널이 약 0.84를 넘는 피부는 음영이 준다(0.90에서
+  약 10%, 0.96에서 약 25%).
+- 중간 회색을 기준으로 벌리는 대비 곡선은 밝은 피부의 음영을 줄이고 어두운 피부를 더 어둡게 해서 쓰지 않는다.
+- 혈색을 세게 주면 보정하지 않는 눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
+
+## MediaPipe와 Metal 구현
+- 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는
+  움직이는 얼굴을 따라가지 못해 GPU로 돌린다(concurrency.md 첫 측정). 모델은 번들에서 읽는다.
+- MediaPipe 호출은 쓰기 전에 공식 문서(Context7 `/websites/developers_google_edge_mediapipe`)로
+  확인한다(여기엔 컴파일 못 한 API 예시가 없다). 결과 타입은 `SkinMask/` 밖으로 내보내지 않는다
+  (provider와 `SkinMaskBuilder`만 다룬다).
+- `ClassicCorrector`는 nonisolated final class, 렌더는 `@concurrent`, Metal 상태는 init에서 한 번.
+- 실시간 미리보기는 `LiveCorrector`가 맡는다(Camera가 아니라 Correction에 둔다). 프레임마다 그 프레임의
+  마스크로 보정해 보여 준다(concurrency.md). 마스크는
+  `LiveSkinMaskProvider`(`send(_:timestampInMilliseconds:answer:)`, 답의 `nil` = 얼굴 없음) 뒤에 있고,
+  `MediaPipeLiveSkinMaskProvider`는 얼굴과 분할 두 작업의 답을 timestamp로 짝지어 한 마스크로 만든다.
+  한쪽이 실패한 프레임은 버린다.
+- `ClassicFrameRenderer`는 사진 경로와 같은 셰이더 단계를 카메라 프레임에 돌린다. 프레임을
+  넣고 빼는 `packFrame`·`unpackFrame`만 더했고, 같은 사진이면 결과가 채널 차이 1 안이다
+  (`liveFrameMatchesThePhotoPath`).
+- GPUPixel 코드를 가져오면 그 파일 머리 주석과 `NOTICE`에 Apache-2.0 출처를 적는다.

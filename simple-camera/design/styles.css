@@ -1,0 +1,82 @@
+/* simple-camera phase-1 screen mockups (iPhone 390x844 pt). Tokens mirror DESIGN.md. */
+:root {
+  --bg: #FFFFFF;
+  --grouped: #F2F2F7;
+  --label: #111111;
+  --label-2: #636366;
+  --separator: #E5E5EA;
+  --accent: #E0245E;
+  --on-accent: #FFFFFF;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --hud: rgba(28, 28, 30, 0.9);
+  --r-sheet: 22px;
+  --r-thumb: 12px;
+  --font: -apple-system, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; background: var(--bg); color: var(--label); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: rgba(224, 36, 94, 0.2); }
+
+.screen { position: relative; width: 390px; height: 844px; overflow: hidden; }
+
+/* Photo area: the exact 3:4 capture frame, never covered by the sheet or tints.
+   The band below it lets the sheet's rounded corners read without hiding frame pixels. */
+.photo { position: absolute; left: 0; width: 390px; height: 520px; overflow: hidden; background: var(--grouped); box-shadow: 0 var(--r-sheet) 0 var(--grouped); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.photo.at-top { top: 0; }
+.photo.below-nav { top: 100px; }
+/* Album photos keep their own aspect ratio in the editor, so what you see is what gets saved. */
+.photo.below-nav img { object-fit: contain; }
+
+/* Floating controls over the photo use a system-material scrim for legibility. */
+.icon-btn { width: 44px; height: 44px; border-radius: 22px; background: var(--scrim); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+.icon-btn[aria-pressed="true"] { background: #FFFFFF; color: var(--label); }
+.badge { position: absolute; left: 50%; transform: translateX(-50%); height: 30px; padding: 0 14px; border-radius: 15px; background: var(--hud); color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
+.hud { position: absolute; left: 50%; transform: translateX(-50%); height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--hud); color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+
+/* Bottom sheet starts exactly at the frame bottom. */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+.sheet.camera { top: 520px; }
+.sheet.edit { top: 620px; }
+
+/* Correction method picker: photo thumbnails in the sheet; the row scrolls sideways once more methods are added. */
+.methods { position: absolute; top: 52px; left: 0; right: 0; display: flex; gap: 14px; padding: 4px 24px; overflow-x: auto; }
+.method { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--label-2); }
+.method .thumb { width: 56px; height: 56px; border-radius: var(--r-thumb); overflow: hidden; }
+.method .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 38%; }
+.method[aria-checked="true"] { color: var(--accent); font-weight: 700; }
+.method[aria-checked="true"] .thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+/* CSS stand-in for the classic correction look; the real one is a Metal skin-smoothing pass. */
+.look-classic { filter: brightness(1.05) contrast(0.95) saturate(1.02); }
+
+
+.capture { position: absolute; left: 0; right: 0; bottom: 34px; height: 92px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+.album { width: 48px; height: 48px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--separator); }
+.album img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.shutter { width: 76px; height: 76px; border-radius: 38px; box-shadow: inset 0 0 0 4px var(--accent); display: flex; align-items: center; justify-content: center; }
+.shutter span { width: 58px; height: 58px; border-radius: 29px; background: var(--accent); }
+.round { width: 48px; height: 48px; border-radius: 24px; background: var(--grouped); display: flex; align-items: center; justify-content: center; color: var(--label); }
+
+/* Edit screen navigation bar. */
+.nav { position: absolute; top: 54px; left: 8px; right: 12px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.nav-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
+.back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--label); }
+.save { position: relative; height: 34px; padding: 0 16px; border-radius: 17px; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 600; }
+/* 34pt visual capsule, 44pt hit area. */
+.save::after { content: ""; position: absolute; inset: -5px 0; }
+.save:disabled { background: var(--grouped); color: var(--label-2); cursor: default; }
+/* Hold-to-compare sits at the photo's bottom-right, in thumb reach, right edge aligned with the flip button. */
+.compare-pin { position: absolute; right: 24px; bottom: 16px; }
+
+
+/* Permission screen. */
+.empty { position: absolute; inset: 0; padding: 0 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty .glyph { width: 76px; height: 76px; border-radius: 38px; background: var(--grouped); display: flex; align-items: center; justify-content: center; margin-bottom: 24px; color: var(--label); }
+.empty h1 { font-size: 22px; line-height: 28px; font-weight: 700; margin-bottom: 8px; }
+.empty p { font-size: 15px; line-height: 22px; color: var(--label-2); margin-bottom: 32px; }
+.primary { width: 100%; height: 50px; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 600; }
+.secondary { margin-top: 8px; height: 44px; padding: 0 16px; color: var(--accent); font-size: 15px; font-weight: 600; }
