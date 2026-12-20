@@ -45,8 +45,8 @@ paths:
 - 화면 크기 사본과 원본 크기를 구분하는 테스트는 2048보다 큰 사진을 쓰고, provider가 받은
   크기(`requestedSizes`)를 본다.
 - 테스트만을 위해 앱 코드를 public으로 바꾸지 않는다. `@testable import SimpleCamera`를 쓴다.
-- `CompareSetExport`는 확인이 아니라 비교 세트용 도구다. `COMPARE_SET_DIR`가 있을 때만 돈다
-  (`scripts/export-compare-set.sh`). 실제 모델을 쓰지만 위 표의 통합 테스트로 세지 않는다.
+- `CompareSetExport`는 확인이 아니라 비교 세트와 카메라 방식 예시 그림을 만드는 도구다. `COMPARE_SET_DIR`가
+  있을 때만 돈다(`scripts/export-compare-set.sh`, `scripts/make-method-samples.sh`). 실제 모델을 쓰지만 위 표의 통합 테스트로 세지 않는다.
 - Metal 단계 테스트는 레시피의 다른 단계를 0으로 두고 한 단계씩 본다. 피부 단계가 마스크 밖을
   건드리지 않는다는 테스트는 샤픈을 0으로 둔다. 샤픈만 일부러 마스크 밖을 바꾸기 때문이다.
 

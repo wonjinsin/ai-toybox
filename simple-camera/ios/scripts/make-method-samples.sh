@@ -4,11 +4,14 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-set_dir="../compare-set"
+portrait="SimpleCameraTests/Fixtures/portrait.jpg"
 samples="SimpleCamera/Resources/MethodSamples"
-mkdir -p "$set_dir/originals" "$samples"
-cp SimpleCameraTests/Fixtures/portrait.jpg "$set_dir/originals/portrait.jpg"
-./scripts/export-compare-set.sh
+# A folder of its own, so the photos in the local comparison set stay untouched.
+work="$(mktemp -d)"
+trap 'rm -r "$work"' EXIT
+mkdir -p "$work/originals" "$samples"
+cp "$portrait" "$work/originals/"
+COMPARE_SET_DIR="$work" ./scripts/export-compare-set.sh
 
 make_sample() {
   # The face fills the square, so the skin still shows at 56pt. 168 pixels are 56pt at 3x.
@@ -17,5 +20,5 @@ make_sample() {
   echo "made $2"
 }
 
-make_sample "$set_dir/originals/portrait.jpg" "$samples/method-off.png"
-make_sample "$set_dir/classic/portrait.jpg" "$samples/method-classic.png"
+make_sample "$portrait" "$samples/method-off.png"
+make_sample "$work/classic/portrait.jpg" "$samples/method-classic.png"

@@ -46,7 +46,9 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 ./scripts/make-method-samples.sh   # 테스트 인물 사진의 원본과 지금 classic 결과를 같은 자리에서 자른다
 ```
 
-- 방식을 더하면 이 스크립트에도 한 줄 더한다. 빠뜨리면 `MethodSampleTests`가 실패한다.
+- 임시 폴더에서 만들므로 `../compare-set/`은 건드리지 않는다.
+- 방식을 더하면 그 방식의 그림도 더한다. 스크립트가 쓰는 `CompareSetExport`는 지금 classic 결과만 만들므로
+  함께 늘려야 한다. 그림이 없으면 `MethodSampleTests`가 실패한다.
 
 ## 비교 세트
 

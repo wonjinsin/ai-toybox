@@ -7,7 +7,9 @@ paths:
 
 ## 보정 방식 목록
 - 규칙: 방식은 `CorrectionMethod` 하나에 둔다. 선언 순서가 화면 순서, 기본값은 classic,
-  화면 이름(`title`)도 여기다. 새 방식은 case 하나와 컴파일러가 요구하는 switch만 고친다.
+  화면 이름(`title`)도 여기다. 새 방식은 case 하나와 컴파일러가 요구하는 switch를 고치고,
+  카메라 방식 줄의 고정 그림을 하나 더한다(`Resources/MethodSamples/`, ios/README.md. 없으면
+  `MethodSampleTests`가 실패한다).
 - 기억: 모르는 저장값(지운 방식, 빈 값)은 기본값으로 돌아간다. 저장 형식은 rawValue.
   끄기는 `off`다. `none`은 Optional의 `.none`과 헷갈린다.
 - 확인: 모르는 ID 테스트, 목록 순서 테스트.

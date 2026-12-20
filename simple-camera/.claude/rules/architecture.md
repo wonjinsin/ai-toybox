@@ -79,8 +79,8 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | persistence, transactions | 해당 없음 | DB 없음, UserDefaults 단일 값. 함께 써야 할 값이 생기면 |
 | when/ 8개 | 해당 없음 | chi, zerolog, http-middleware, database-sql, ent-*, postgresql 안 씀 |
 
-실시간 프레임 경로는 프레임과 그 마스크를 짝짓는 구조다. 실기기에서 잰 뒤 사용자가 초당 약 28프레임이면
-된다고 정했다(2026-12-20, concurrency.md 실시간 프레임 경로).
+실시간 프레임 경로는 프레임과 그 마스크를 짝짓는 구조다. 실기기에서 잰 초당 약 28프레임을 사용자가
+일단 받아들였다(2026-12-20, concurrency.md 실시간 프레임 경로).
 
 ## 검증과 한계
 
