@@ -56,7 +56,9 @@ struct EditModelTests {
 
     await model.waitForRender()
 
-    #expect(await provider.requestedSizes == [CGSize(width: 1200, height: 900)])
+    let sizes = await provider.requestedSizes
+    #expect(!sizes.isEmpty)
+    #expect(sizes.allSatisfy { $0 == CGSize(width: 1200, height: 900) })
   }
 
   @Test func failedRenderShowsItsErrorAndKeepsTheOriginal() async {
@@ -84,12 +86,13 @@ struct EditModelTests {
     let provider = RecordingSkinMaskProvider(mask: nil, failingWith: AppError(.modelMissing))
     let model = makeModel(saver: RecordingPhotoSaver(), provider: provider)
     await model.waitForRender()
+    let requestsBefore = await provider.requests
 
     model.select(.classic)
     await model.waitForRender()
 
     #expect(model.failure?.code == .modelMissing)
-    #expect(await provider.requests == 2)
+    #expect(await provider.requests > requestsBefore)
   }
 
   @Test func switchingBetweenRenderedMethodsShowsEachWithoutRenderingAgain() async throws {
@@ -98,13 +101,14 @@ struct EditModelTests {
     let model = makeModel(saver: RecordingPhotoSaver(), provider: provider)
     await model.waitForRender()
     let classicResult = model.shownPhoto
+    let requestsBefore = await provider.requests
 
     model.select(.off)
     #expect(model.shownPhoto !== classicResult)
 
     model.select(.classic)
     #expect(model.shownPhoto === classicResult)
-    #expect(await provider.requests == 1)
+    #expect(await provider.requests == requestsBefore)
   }
 
   @Test func holdingCompareShowsTheOriginalUntilReleased() async throws {

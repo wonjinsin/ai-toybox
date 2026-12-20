@@ -3,8 +3,8 @@ import CoreVideo
 import Foundation
 
 /// Corrects live camera frames for the preview with the chosen method. A frame to correct is
-/// held until its own skin mask arrives and is shown with that mask, so the correction never trails a
-/// moving face; the preview runs behind the camera by that wait. The passes are the photo
+/// held until its own skin mask arrives and is shown with that mask, so the correction never
+/// trails a moving face; the preview runs behind the camera by that wait. The passes are the photo
 /// path's. Frames arrive one at a time on the camera's frame queue; the other calls may come
 /// from any thread.
 nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touched only on `queue`.
@@ -54,19 +54,18 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   }
 
   /// Hands `frame` and the picture to show for it to `show`, once at most and never after a newer
-  /// frame. With masks coming, that is when the frame's own mask arrives: corrected, or plain
-  /// when it has no face. Otherwise (nothing to correct, models loading or missing, answers lost)
-  /// the frame is shown plain at once. A frame that finds every place taken is skipped. `show`
-  /// runs on this object's queue.
+  /// frame. With masks coming, that is when the frame's own mask arrives. Otherwise (nothing to
+  /// correct, models loading or missing, answers lost) the frame is shown at once, as one without
+  /// a face. A frame that finds every place taken is skipped. `show` runs on this object's queue.
   func correct(_ frame: CVPixelBuffer, at time: CMTime, show: @escaping Show) {
     queue.sync {
-      guard method.recipe != nil else {
+      guard let recipe = method.recipe else {
         show(frame, frame)
         return
       }
-      let entry = WaitingFrame(picture: frame, time: time, show: show)
+      let entry = WaitingFrame(picture: frame, recipe: recipe, time: time, show: show)
       // Still sent for a mask: its answer tells that masks are coming.
-      if !masksAreComing(at: time) { self.show(frame, for: entry) }
+      if !masksAreComing(at: time) { self.show(entry, mask: nil) }
       waiting.removeAll { time - $0.time > Self.patience }
       guard waiting.count < Self.maxWaiting else { return }
       do {
@@ -75,7 +74,7 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
       } catch {
         // No answer will come, so it can't wait for one. The same cause shows as an error when
         // a photo is taken, so it isn't reported here every frame.
-        self.show(frame, for: entry)
+        self.show(entry, mask: nil)
       }
     }
   }
@@ -112,14 +111,13 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
     let answered = waiting[index]
     waiting.removeFirst(index + 1)
     lastAnswered = time
-    guard isNews(time) else { return }  // Already shown plain: save the render.
-    show(corrected(answered.picture, mask: mask), for: answered)
+    show(answered, mask: mask)
   }
 
-  private func show(_ picture: CVPixelBuffer, for entry: WaitingFrame) {
+  private func show(_ entry: WaitingFrame, mask: SkinMask?) {
     guard isNews(entry.time) else { return }
     lastShown = entry.time
-    entry.show(entry.picture, picture)
+    entry.show(entry.picture, corrected(entry, mask: mask))
   }
 
   /// `false` when the frame at `time`, or a newer one, is already on screen.
@@ -127,15 +125,16 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
     lastShown.map { time > $0 } ?? true
   }
 
-  /// `frame` itself when it has no face. Waits for the GPU.
-  private func corrected(_ frame: CVPixelBuffer, mask: SkinMask?) -> CVPixelBuffer {
-    guard let mask, let recipe = method.recipe else { return frame }
+  /// The frame itself when it has no face and its recipe no tone. Waits for the GPU.
+  private func corrected(_ entry: WaitingFrame, mask: SkinMask?) -> CVPixelBuffer {
+    let frame = entry.picture
+    guard mask != nil || entry.recipe.tone != nil else { return frame }
     // A frame that fails to render is shown plain; the next one tries again.
     let rendered = Log.signposter.withIntervalSignpost(
       "render frame", id: .exclusive,
       "\(CVPixelBufferGetWidth(frame))x\(CVPixelBufferGetHeight(frame))"
     ) {
-      try? renderer.render(frame, mask: mask, recipe: recipe)
+      try? renderer.render(frame, mask: mask, recipe: entry.recipe)
     }
     return rendered ?? frame
   }
@@ -155,6 +154,7 @@ extension LiveCorrector {
   /// A camera frame held until its mask arrives.
   nonisolated fileprivate struct WaitingFrame {
     let picture: CVPixelBuffer
+    let recipe: ClassicRecipe
     let time: CMTime
     let show: Show
   }

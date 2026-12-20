@@ -12,6 +12,10 @@ struct ClassicParams {
   float whiteningAmount;
   float rosinessAmount;
   float sharpenAmount;
+  float shadowLift;
+  float faceLight;
+  float coolness;
+  float lipDepth;
 };
 
 constant float3 kLumaWeights = float3(0.299, 0.587, 0.114);
@@ -67,6 +71,34 @@ static float3 whiten(float3 rgb, float amount) {
 static float3 addRosiness(float3 rgb, float amount) {
   float red = amount * max(rgb.r - dot(rgb, kLumaWeights), 0.0);
   return rgb + float3(red, -red * kLumaWeights.r / kLumaWeights.g, 0.0);
+}
+
+// Brightens dark parts most and fades out toward white. All channels grow by one factor, so
+// colour stays. Headroom instead of a plain fade keeps vivid colours from clipping.
+static float3 liftShadows(float3 rgb, float amount) {
+  float shade = 1.0 - dot(rgb, kLumaWeights);
+  float headroom = 1.0 - max3(rgb.r, rgb.g, rgb.b);
+  return rgb * (1.0 + amount * shade * shade * headroom);
+}
+
+// Lays the same light over every channel, as a lamp in front of the face would: shading gets
+// softer and the red in skin stays as strong as it was. Pupils and brows get little of it, and
+// the headroom keeps highlights apart.
+static float3 lightFace(float3 rgb, float amount) {
+  float luma = dot(rgb, kLumaWeights);
+  return rgb + amount * luma * luma * (1.0 - max3(rgb.r, rgb.g, rgb.b));
+}
+
+// Moves green and blue further below red, so lips gain their own colour and not a painted one.
+static float3 deepenLips(float3 rgb, float amount) {
+  return rgb.r + (1.0 + amount) * (rgb - rgb.r);
+}
+
+// Adds an even bit of blue against a yellow cast, easing off just before black and white so
+// both stay neutral.
+static float3 coolDown(float3 rgb, float amount) {
+  float luma = dot(rgb, kLumaWeights);
+  return rgb + float3(0.0, 0.0, amount * min(10.0 * luma * (1.0 - luma), 1.0));
 }
 
 // Back to 8 bits. Premultiplied pixels must not exceed their alpha.
@@ -153,6 +185,27 @@ kernel void sharpenOutsideSkin(device const uchar4 *photo [[buffer(0)]],
   corrected[index] = premultipliedPixel(sharpened, source.a);
 }
 
+// Pass 4, only for recipes with a tone: light and colour for the whole picture, with extra
+// light on the face and more colour on the lips. Works in place, since no pixel looks at its
+// neighbours. The weights are small textures the sampler stretches over the picture.
+kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
+                      constant ClassicParams &params [[buffer(1)]],
+                      texture2d<float, access::sample> face [[texture(0)]],
+                      texture2d<float, access::sample> lips [[texture(1)]],
+                      uint2 gid [[thread_position_in_grid]]) {
+  if (gid.x >= params.width || gid.y >= params.height) {
+    return;
+  }
+  constexpr sampler stretched(coord::normalized, address::clamp_to_edge, filter::linear);
+  float2 place = (float2(gid) + 0.5) / float2(params.width, params.height);
+  uint index = gid.y * params.width + gid.x;
+  uchar4 source = corrected[index];
+  float3 rgb = liftShadows(float3(source.rgb) / 255.0, params.shadowLift);
+  rgb = lightFace(rgb, params.faceLight * face.sample(stretched, place).r);
+  rgb = deepenLips(rgb, params.lipDepth * lips.sample(stretched, place).r);
+  corrected[index] = premultipliedPixel(coolDown(rgb, params.coolness), source.a);
+}
+
 // Live frames, before pass 1: copies a camera frame (any 8-bit texture layout) into the packed
 // RGBA buffer the passes read, so preview and photo share every pass above.
 kernel void packFrame(device uchar4 *photo [[buffer(0)]],
@@ -165,7 +218,7 @@ kernel void packFrame(device uchar4 *photo [[buffer(0)]],
   photo[gid.y * params.width + gid.x] = uchar4(round(frame.read(gid) * 255.0));
 }
 
-// Live frames, after pass 3: writes the corrected pixels into the frame shown on screen.
+// Live frames, after the last pass: writes the corrected pixels into the frame shown on screen.
 kernel void unpackFrame(device const uchar4 *corrected [[buffer(0)]],
                         constant ClassicParams &params [[buffer(1)]],
                         texture2d<float, access::write> output [[texture(0)]],

@@ -38,12 +38,12 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | `SimpleCamera/Photos/` | 사진 고르기 연결, 추가 전용 저장, 마지막 저장 썸네일 | 보정 |
 | `SimpleCamera/Correction/` | 보정 방식 목록·기억, 파이프라인 | SwiftUI, AVFoundation, Photos |
 | `.../Correction/SkinMask/` | `SkinMask`, `SkinMaskProvider`, MediaPipe 구현 | 보정 연산 |
-| `.../Correction/Classic/` | `ClassicRecipe`, Metal 셰이더와 실행 | MediaPipe 호출 |
+| `.../Correction/Classic/` | 방식별 레시피(`ClassicRecipe`), Metal 셰이더와 실행 | MediaPipe 호출 |
 | `SimpleCamera/Shared/` | `AppError`, 로그 카테고리 | 제품 판단, 화면 문구 |
 | `SimpleCamera/Resources/Models/` | 내려받은 모델 파일(git 제외) | 손으로 만든 파일 |
 | `SimpleCamera/Resources/MethodSamples/` | 카메라 방식 줄의 고정 예시 사진(스크립트로 만듦, 원본 `design/assets/`) | 실제 지인 얼굴 사진, 상용 앱 결과 |
 | `SimpleCameraTests/` | 위와 같은 폴더 구조, `Fixtures/` | 앱 코드 |
-| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트 classic 결과와 방식 예시 그림 만들기, 설치 순서 | 생성된 xcodeproj |
+| `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트의 방식별 결과와 방식 예시 그림 만들기, 설치 순서 | 생성된 xcodeproj |
 
 ## 모든 변경에 적용되는 규칙
 
@@ -57,7 +57,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 5. Swift 6 언어 모드, 기본 격리 MainActor. 무거운 이미지 작업은 nonisolated 타입의
    `@concurrent` 함수에서 한다(concurrency.md).
 6. 영역을 넘는 오류는 `AppError` 하나다. 사용자에게 보이는 문구는 화면 쪽이 정한다.
-7. 상용 앱의 값·LUT·셰이더·모델, 고르는 색감 필터, 얼굴 인식 표시, 강도 조절, 다크 모드는
+7. 상용 앱의 값·LUT·셰이더·모델, 방식과 따로 고르는 색감 필터, 얼굴 인식 표시, 강도 조절, 다크 모드는
    만들지 않는다(spec).
 8. 완료는 실제로 돌린 확인만 주장한다. 시뮬레이터 통과는 카메라와 미리보기 프레임 수를 증명하지 않는다.
 
@@ -111,4 +111,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
   실기기 측정은 아직이다.
 - 2026-12-20 실기기(iPhone 13, iOS 27.2.1): 짝짓기 미리보기를 쟀고(초당 28.2프레임, concurrency.md), 사용자가
   classic으로 고개를 움직여 보고 "괜찮다"고 했다. 전면 미러링과 저장 범위 = 미리보기 범위는 아직 보지 않았다.
+- 2026-12-21: `bright`를 더했다(correction.md). 시뮬레이터에서 실제 모델과 셰이더로 확인했고, 실기기의 프레임 수와
+  실제 카메라 색은 아직 보지 않았다. 마스크를 만들 때 얼굴·입술 지도가 늘었고(모든 방식), `bright`는 셰이더 단계도
+  하나 많다.
 - 빌드 설정 이름과 값은 Xcode 27.2의 Swift.xcspec에서 다시 확인했다(concurrency.md).

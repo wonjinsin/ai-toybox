@@ -3,7 +3,7 @@ import Foundation
 import Metal
 
 /// Runs a recipe on the GPU: smoothing, texture, whitening and rosiness where
-/// the skin mask is set, sharpening only where it is 0.
+/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere.
 nonisolated final class ClassicCorrector: Sendable {
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: Kernels?
@@ -12,8 +12,9 @@ nonisolated final class ClassicCorrector: Sendable {
     kernels = Kernels()
   }
 
+  /// `mask` is `nil` for a photo without a face.
   @concurrent
-  func render(_ photo: CGImage, mask: SkinMask, recipe: ClassicRecipe) async throws -> CGImage {
+  func render(_ photo: CGImage, mask: SkinMask?, recipe: ClassicRecipe) async throws -> CGImage {
     guard let kernels else { throw AppError(.renderFailed) }
     let width = photo.width
     let height = photo.height
@@ -27,7 +28,7 @@ nonisolated final class ClassicCorrector: Sendable {
       let rowMeans = kernels.device.makeBuffer(
         length: pixelCount * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate),
       let photoContext = Self.rgbaContext(drawing: photo, into: photoBuffer),
-      Self.drawGray(mask.image, into: maskBuffer, width: width, height: height)
+      Self.drawGray(mask?.image, into: maskBuffer, width: width, height: height)
     else {
       throw AppError(.renderFailed)
     }
@@ -45,6 +46,11 @@ nonisolated final class ClassicCorrector: Sendable {
     try pass.run(
       kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
       params: &params)
+    if recipe.tone != nil {
+      try pass.run(
+        kernels.applyTone, buffers: [correctedBuffer],
+        textures: kernels.toneWeights(from: mask), params: &params)
+    }
 
     // The CGContext reads photoBuffer, so the result is copied back into it.
     guard let copyBack = commandBuffer.makeBlitCommandEncoder() else {
@@ -87,10 +93,14 @@ nonisolated final class ClassicCorrector: Sendable {
     return nil
   }
 
-  /// Draws the mask stretched to the photo size as one byte per pixel.
+  /// Draws the mask stretched to the photo size as one byte per pixel, all 0 without an image.
   static func drawGray(
-    _ image: CGImage, into buffer: any MTLBuffer, width: Int, height: Int
+    _ image: CGImage?, into buffer: any MTLBuffer, width: Int, height: Int
   ) -> Bool {
+    guard let image else {
+      memset(buffer.contents(), 0, width * height)
+      return true
+    }
     guard
       let context = CGContext(
         data: buffer.contents(), width: width, height: height, bitsPerComponent: 8,
@@ -128,6 +138,10 @@ extension ClassicCorrector {
     var whiteningAmount: Float
     var rosinessAmount: Float
     var sharpenAmount: Float
+    var shadowLift: Float
+    var faceLight: Float
+    var coolness: Float
+    var lipDepth: Float
 
     /// The recipe for a picture of this size, with its radii turned into pixels.
     init(recipe: ClassicRecipe, width: Int, height: Int) {
@@ -142,6 +156,10 @@ extension ClassicCorrector {
       whiteningAmount = recipe.whiteningAmount
       rosinessAmount = recipe.rosinessAmount
       sharpenAmount = recipe.sharpenAmount
+      shadowLift = recipe.tone?.shadowLift ?? 0
+      faceLight = recipe.tone?.faceLight ?? 0
+      coolness = recipe.tone?.coolness ?? 0
+      lipDepth = recipe.tone?.lipDepth ?? 0
     }
   }
 
@@ -152,6 +170,7 @@ extension ClassicCorrector {
     let horizontal: any MTLComputePipelineState
     let correctSkin: any MTLComputePipelineState
     let sharpenOutsideSkin: any MTLComputePipelineState
+    let applyTone: any MTLComputePipelineState
     /// Live frames only: into and out of the packed RGBA layout the passes above read.
     let packFrame: any MTLComputePipelineState
     let unpackFrame: any MTLComputePipelineState
@@ -163,11 +182,13 @@ extension ClassicCorrector {
         let horizontalFunction = library.makeFunction(name: "smoothHorizontal"),
         let skinFunction = library.makeFunction(name: "correctSkin"),
         let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
+        let toneFunction = library.makeFunction(name: "applyTone"),
         let packFunction = library.makeFunction(name: "packFrame"),
         let unpackFunction = library.makeFunction(name: "unpackFrame"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
         let correctSkin = try? device.makeComputePipelineState(function: skinFunction),
         let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction),
+        let applyTone = try? device.makeComputePipelineState(function: toneFunction),
         let packFrame = try? device.makeComputePipelineState(function: packFunction),
         let unpackFrame = try? device.makeComputePipelineState(function: unpackFunction)
       else { return nil }
@@ -176,8 +197,31 @@ extension ClassicCorrector {
       self.horizontal = horizontal
       self.correctSkin = correctSkin
       self.sharpenOutsideSkin = sharpenOutsideSkin
+      self.applyTone = applyTone
       self.packFrame = packFrame
       self.unpackFrame = unpackFrame
+    }
+
+    /// The face and lip weights of `mask` in the order `applyTone` binds them, at their own
+    /// size: the GPU stretches them, which costs a live frame far less than drawing them big.
+    func toneWeights(from mask: SkinMask?) throws -> [any MTLTexture] {
+      [try weightTexture(of: mask?.face), try weightTexture(of: mask?.lips)]
+    }
+
+    /// One byte per pixel of a gray image; a single 0 without one.
+    private func weightTexture(of image: CGImage?) throws -> any MTLTexture {
+      let width = image?.width ?? 1
+      let height = image?.height ?? 1
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .r8Unorm, width: width, height: height, mipmapped: false)
+      guard let bytes = device.makeBuffer(length: width * height, options: .storageModeShared),
+        ClassicCorrector.drawGray(image, into: bytes, width: width, height: height),
+        let texture = device.makeTexture(descriptor: descriptor)
+      else { throw AppError(.renderFailed) }
+      texture.replace(
+        region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+        withBytes: bytes.contents(), bytesPerRow: width)
+      return texture
     }
   }
 

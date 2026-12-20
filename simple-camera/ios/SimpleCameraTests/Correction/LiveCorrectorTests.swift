@@ -60,6 +60,22 @@ struct LiveCorrectorTests {
     #expect(try await shown.next() === frame)
   }
 
+  /// The whole-picture tone must not come and go with the face, nor with the first mask.
+  @Test func brightTonesEveryFrameWithOrWithoutAMask() async throws {
+    let provider = RecordingLiveSkinMaskProvider()
+    let corrector = LiveCorrector(skinMaskProvider: provider)
+    corrector.select(.bright)
+    let toned = try await ClassicCorrector().render(photo, mask: nil, recipe: .bright)
+
+    send(frame, to: corrector, at: 0)
+    #expect(try await matches(shown.next(), toned))
+
+    provider.answer(0, with: nil)
+    send(frame, to: corrector, at: 33)
+    provider.answer(33, with: nil)
+    #expect(try await matches(shown.next(), toned))
+  }
+
   /// The models load with the first frame, so its answer is late; the preview must not be empty.
   @Test func framesAreShownPlainUntilTheFirstMaskArrives() async throws {
     let provider = RecordingLiveSkinMaskProvider()
@@ -191,7 +207,11 @@ struct LiveCorrectorTests {
   }
 
   private func matchesSavedPhoto(_ picture: CVPixelBuffer, mask: SkinMask) async throws -> Bool {
-    let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: .standard)
+    try await matches(
+      picture, ClassicCorrector().render(photo, mask: mask, recipe: .standard))
+  }
+
+  private func matches(_ picture: CVPixelBuffer, _ saved: CGImage) throws -> Bool {
     let expected = try rgbaPixels(of: saved)
     let actual = rgbaPixels(of: picture)
     return actual.count == expected.count

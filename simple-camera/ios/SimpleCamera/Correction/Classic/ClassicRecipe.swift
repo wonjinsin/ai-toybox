@@ -1,5 +1,5 @@
-/// The classic look in one place. Task 4 tunes these against the comparison set; none of
-/// them come from a commercial app.
+/// What one correction method does to a picture, in numbers. None of them come from a
+/// commercial app's files.
 nonisolated struct ClassicRecipe: Sendable {
   /// Smoothing window radius as a fraction of the photo's shorter side, so a preview and
   /// its full-size save look alike.
@@ -18,8 +18,34 @@ nonisolated struct ClassicRecipe: Sendable {
   let rosinessAmount: Float
   /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
   let sharpenAmount: Float
+  /// Light and colour for the whole picture, after the stages above. `nil` leaves everything
+  /// outside skin as shot, and a picture without a face untouched.
+  let tone: Tone?
 
+  /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.
   static let standard = ClassicRecipe(
     smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
-    whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4)
+    whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4, tone: nil)
+
+  /// Airy and clear: classic's smoothing, with the skin tone stages replaced by `tone`. Tuned
+  /// against the colours measured in a photo the user picked as the goal.
+  static let bright = ClassicRecipe(
+    smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
+    whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
+    tone: Tone(shadowLift: 0.8, faceLight: 0.95, coolness: 0.02, lipDepth: 0.19))
+}
+
+extension ClassicRecipe {
+  /// Each amount is 0 for no effect. The two that add light must be at most 1, which keeps
+  /// highlights from clipping.
+  nonisolated struct Tone: Sendable {
+    /// How much dark parts of the whole picture are brightened, colour kept.
+    let shadowLift: Float
+    /// Extra light on faces and skin, eyes and lips included, strongest on lit midtones.
+    let faceLight: Float
+    /// Blue added to the whole picture, which takes a yellow cast away. Black and white stay.
+    let coolness: Float
+    /// How far lips move away from gray toward their own red.
+    let lipDepth: Float
+  }
 }

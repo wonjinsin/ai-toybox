@@ -13,10 +13,11 @@ struct MethodSampleTests {
     #expect(sample.width >= PickedPhoto.thumbnailPixelSize)
   }
 
-  @Test func classicSampleIsNotThePlainOne() throws {
-    let plain = try #require(MethodSample.picture(for: .off))
-    let classic = try #require(MethodSample.picture(for: .classic))
+  @Test func everyMethodHasItsOwnSample() throws {
+    let samples = try CorrectionMethod.allCases.map {
+      try rgbaPixels(of: #require(MethodSample.picture(for: $0)))
+    }
 
-    #expect(try rgbaPixels(of: classic) != rgbaPixels(of: plain))
+    #expect(Set(samples).count == samples.count)
   }
 }

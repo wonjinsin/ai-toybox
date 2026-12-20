@@ -22,16 +22,17 @@ nonisolated final class ClassicFrameRenderer {
     textureCache = cache
   }
 
-  /// Returns a new frame with skin corrected under `mask`. Waits for the GPU, so a camera that
-  /// drops late frames skips the ones that arrive meanwhile instead of queueing them.
-  func render(_ frame: CVPixelBuffer, mask: SkinMask, recipe: ClassicRecipe) throws
+  /// Returns a new frame corrected under `mask`, which is `nil` for a frame without a face.
+  /// Waits for the GPU, so a camera that drops late frames skips the ones that arrive meanwhile
+  /// instead of queueing them.
+  func render(_ frame: CVPixelBuffer, mask: SkinMask?, recipe: ClassicRecipe) throws
     -> CVPixelBuffer
   {
     guard let kernels, let textureCache else { throw AppError(.renderFailed) }
     let width = CVPixelBufferGetWidth(frame)
     let height = CVPixelBufferGetHeight(frame)
     let buffers = try frameBuffers(width: width, height: height, device: kernels.device)
-    guard ClassicCorrector.drawGray(mask.image, into: buffers.mask, width: width, height: height)
+    guard ClassicCorrector.drawGray(mask?.image, into: buffers.mask, width: width, height: height)
     else { throw AppError(.renderFailed) }
     var output: CVPixelBuffer?
     CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, buffers.outputPool, &output)
@@ -58,6 +59,11 @@ nonisolated final class ClassicFrameRenderer {
     try pass.run(
       kernels.sharpenOutsideSkin, buffers: [buffers.photo, buffers.mask, buffers.corrected],
       params: &params)
+    if recipe.tone != nil {
+      try pass.run(
+        kernels.applyTone, buffers: [buffers.corrected],
+        textures: kernels.toneWeights(from: mask), params: &params)
+    }
     try pass.run(
       kernels.unpackFrame, buffers: [buffers.corrected], textures: [targetTexture],
       params: &params)

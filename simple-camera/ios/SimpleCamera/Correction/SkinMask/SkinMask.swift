@@ -4,4 +4,9 @@ import CoreGraphics
 /// It may be smaller than the photo; the corrector stretches it to the photo's size.
 nonisolated struct SkinMask: Sendable {
   let image: CGImage
+  /// Weight of the whole face and skin, with the eyes, brows and lips that `image` leaves out,
+  /// so light on a face leaves no dark rings around them. `nil` when nothing needs it.
+  var face: CGImage?
+  /// Weight of the lips, without the opening between them. `nil` when nothing needs it.
+  var lips: CGImage?
 }

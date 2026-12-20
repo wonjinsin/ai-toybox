@@ -9,13 +9,16 @@ struct ClassicFrameRendererTests {
   private let channelTolerance = 1
 
   /// The preview must show the same correction the saved photo gets.
-  @Test func liveFrameMatchesThePhotoPath() async throws {
+  @Test(arguments: [CorrectionMethod.classic, .bright])
+  func liveFrameMatchesThePhotoPath(_ method: CorrectionMethod) async throws {
+    let recipe = try #require(method.recipe)
     let photo = try noisyImage(width: 48, height: 64)
-    let mask = SkinMask(image: try halfMask(width: 48, height: 64))
-    let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: .standard)
+    let half = try halfMask(width: 48, height: 64)
+    let mask = SkinMask(image: half, face: half, lips: half)
+    let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe)
     let renderer = ClassicFrameRenderer()
 
-    let shown = try renderer.render(try bgraPixelBuffer(of: photo), mask: mask, recipe: .standard)
+    let shown = try renderer.render(try bgraPixelBuffer(of: photo), mask: mask, recipe: recipe)
 
     let expected = try rgbaPixels(of: saved)
     let actual = rgbaPixels(of: shown)

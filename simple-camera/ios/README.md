@@ -39,24 +39,24 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 
 ## 카메라 방식 예시 그림
 
-카메라 화면의 방식 줄(없음, classic)은 앱에 넣어 둔 고정 사진을 보여 준다
-(`SimpleCamera/Resources/MethodSamples/`, git에 넣는다). classic 레시피를 바꾸면 다시 만든다.
+카메라 화면의 방식 줄(없음, classic, bright)은 앱에 넣어 둔 고정 사진을 보여 준다
+(`SimpleCamera/Resources/MethodSamples/`, git에 넣는다). 레시피를 바꾸면 다시 만든다.
 
 ```sh
-./scripts/make-method-samples.sh   # 예시 사진의 원본과 지금 classic 결과를 같은 자리에서 자른다
+./scripts/make-method-samples.sh   # 예시 사진의 원본과 지금 방식별 결과를 같은 자리에서 자른다
 ```
 
 - 예시 사진은 `../design/assets/method-sample.jpg`다(출처는 그 폴더의 `CREDITS.md`).
 - 임시 폴더에서 만들므로 `../compare-set/`은 건드리지 않는다.
-- 방식을 더하면 그 방식의 그림도 더한다. 스크립트가 쓰는 `CompareSetExport`는 지금 classic 결과만 만들므로
-  함께 늘려야 한다. 그림이 없으면 `MethodSampleTests`가 실패한다.
+- 방식을 더하면 그 방식의 그림도 더한다. `CompareSetExport`는 모든 방식의 결과를 만들므로
+  `make-method-samples.sh`에 자르는 줄만 더한다. 그림이 없으면 `MethodSampleTests`가 실패한다.
 
 ## 비교 세트
 
-같은 원본으로 이 앱(classic)과 상용 앱 결과를 나란히 보는 로컬 폴더다(`../compare-set/`, git 제외).
+같은 원본으로 이 앱(classic, bright)과 상용 앱 결과를 나란히 보는 로컬 폴더다(`../compare-set/`, git 제외).
 
 ```sh
-./scripts/export-compare-set.sh   # compare-set/originals/의 사진을 classic으로 보정해 classic/에 쓴다
+./scripts/export-compare-set.sh   # compare-set/originals/의 사진을 방식마다 보정해 classic/, bright/에 쓴다
 ```
 
 - 시뮬레이터에서 실제 모델과 셰이더로 돌린다(`CompareSetExport`). `COMPARE_SET_DIR`가 없으면

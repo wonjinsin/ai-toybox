@@ -12,4 +12,13 @@ nonisolated enum SkinRegion {
     FaceLandmarksConnections.leftEyebrow, FaceLandmarksConnections.rightEyebrow,
     FaceLandmarksConnections.lips,
   ]
+
+  /// The outer edge of the lips and the edge of the opening between them, as landmark numbers in
+  /// drawing order. MediaPipe's `lips` contour names the same landmarks without an order.
+  static let lipsOutline = [
+    61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185,
+  ]
+  static let mouthOpening = [
+    78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191,
+  ]
 }

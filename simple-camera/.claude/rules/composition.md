@@ -14,7 +14,7 @@ paths:
   예외는 `Shared/Log.swift`의 `Logger` 상수뿐이다.
 - 실패 경로: 모델 파일이 없어도 앱은 켜진다. provider는 처음 쓸 때
   `AppError(.modelMissing)`을 던지고, 화면은 그 오류 문구를 보인다.
-- 확인: 앱이 시뮬레이터에서 켜지고, classic 선택이 편집 화면에 반영된다(Task 1~3).
+- 확인: 앱이 시뮬레이터에서 켜지고, 방식 선택이 편집 화면에 반영된다.
 
 ```swift
 // App/SimpleCameraApp.swift

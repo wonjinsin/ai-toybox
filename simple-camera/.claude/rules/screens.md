@@ -185,6 +185,6 @@ final class EditModel {
   `MethodStore`를 쓴다. 편집 화면을 닫으면 그 화면에서 고른 방식을 다시 읽는다.
 - 카메라의 방식 썸네일은 앱에 넣어 둔 고정 그림이다(`MethodSample`, `Resources/MethodSamples/`. 사용자 결정,
   2026-12-20). 전에는 1초마다 실시간 화면을 찍어 다시 보정했다. `scripts/make-method-samples.sh`가
-  예시 사진(`design/assets/method-sample.jpg`)의 원본과 실제 classic 결과에서 자른다. classic 레시피를 바꾸면
+  예시 사진(`design/assets/method-sample.jpg`)의 원본과 방식별 실제 결과에서 자른다. 레시피를 바꾸면
   다시 만든다(ios/README.md). 편집 화면의 썸네일은
   그대로 고른 사진의 결과다.

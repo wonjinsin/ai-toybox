@@ -56,6 +56,61 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
+  /// Light on a face must reach what smoothing leaves out, or eyes and lips stay dark.
+  @Test func portraitFaceWeightIncludesEyesAndLips() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    let face = try #require(mask.face)
+    for (x, y) in Portrait.skin + Portrait.notSkin {
+      #expect(try maskValue(face, x: x, y: y) >= skinWeight, "face at \(x), \(y)")
+    }
+    for (x, y) in Portrait.background {
+      #expect(try maskValue(face, x: x, y: y) == 0, "background at \(x), \(y)")
+    }
+  }
+
+  @Test func portraitLipWeightCoversOnlyLips() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    let lips = try #require(mask.lips)
+    #expect(try maskValue(lips, x: 0.56, y: 0.585) >= skinWeight)  // Lower lip.
+    for (x, y) in Portrait.skin + Portrait.background {
+      #expect(try maskValue(lips, x: x, y: y) == 0, "not lips at \(x), \(y)")
+    }
+  }
+
+  /// Teeth must not turn red. The portrait's mouth is closed, so its lower lip is moved down.
+  @Test func openingBetweenTheLipsIsNotLips() throws {
+    let photo = try fixturePhoto("portrait")
+    let face = try #require(
+      try MediaPipeTasks(bundle: .main).faceLandmarker
+        .detect(image: MPImage(cgImage: photo)).faceLandmarks.first)
+    let lowerLip = [
+      95, 88, 178, 87, 14, 317, 402, 318, 324, 146, 91, 181, 84, 17, 314, 405, 321, 375,
+    ]
+    let dropped: Float = 0.08
+    let openFace = face.enumerated().map { index, point in
+      NormalizedLandmark(
+        x: point.x, y: point.y + (lowerLip.contains(index) ? dropped : 0), z: point.z,
+        visibility: nil, presence: nil)
+    }
+    let (width, height) = (400, 600)
+
+    let weights = try #require(
+      SkinMaskBuilder.lipWeights(faces: [openFace], width: width, height: height))
+
+    func weight(x: Float, y: Float) -> UInt8 {
+      weights[Int(y * Float(height)) * width + Int(x * Float(width))]
+    }
+    let (upper, lower) = (openFace[13], openFace[14])
+    #expect(weight(x: upper.x, y: (upper.y + lower.y) / 2) == 0)
+    #expect(weight(x: lower.x, y: (lower.y + openFace[17].y) / 2) == 255)
+  }
+
   /// The live preview sends camera frames through MediaPipe's live-stream mode.
   @Test(.timeLimit(.minutes(1)))
   func liveFrameOfAPortraitGetsASkinMask() async throws {

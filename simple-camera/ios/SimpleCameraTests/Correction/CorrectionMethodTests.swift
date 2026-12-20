@@ -3,9 +3,9 @@ import Testing
 @testable import SimpleCamera
 
 struct CorrectionMethodTests {
-  @Test func listIsOffThenClassic() {
-    #expect(CorrectionMethod.allCases == [.off, .classic])
-    #expect(CorrectionMethod.allCases.map(\.title) == ["없음", "classic"])
+  @Test func listIsOffThenClassicThenBright() {
+    #expect(CorrectionMethod.allCases == [.off, .classic, .bright])
+    #expect(CorrectionMethod.allCases.map(\.title) == ["없음", "classic", "bright"])
   }
 
   @Test func onlyOffCorrectsNothing() {
@@ -16,7 +16,7 @@ struct CorrectionMethodTests {
     #expect(CorrectionMethod.defaultMethod == .classic)
   }
 
-  @Test(arguments: [CorrectionMethod.off, .classic])
+  @Test(arguments: CorrectionMethod.allCases)
   func knownStoredIDRestoresThatMethod(_ method: CorrectionMethod) {
     #expect(CorrectionMethod(storedID: method.rawValue) == method)
   }

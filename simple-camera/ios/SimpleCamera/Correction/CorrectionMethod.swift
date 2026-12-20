@@ -2,6 +2,7 @@
 nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
   case off
   case classic
+  case bright
 
   static let defaultMethod: CorrectionMethod = .classic
 
@@ -14,6 +15,7 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
     switch self {
     case .off: "없음"
     case .classic: "classic"
+    case .bright: "bright"
     }
   }
 
@@ -22,6 +24,7 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
     switch self {
     case .off: nil
     case .classic: .standard
+    case .bright: .bright
     }
   }
 }

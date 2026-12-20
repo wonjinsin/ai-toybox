@@ -25,15 +25,19 @@ nonisolated enum SkinMaskBuilder {
     guard !faces.isEmpty else { return nil }
     guard
       let skin = skinWeights(from: segmentation, width: width, height: height),
-      let keep = featureCutout(faces: faces, width: width, height: height)
+      let keep = featureCutout(faces: faces, width: width, height: height),
+      let lips = lipWeights(faces: faces, width: width, height: height)
     else {
       throw AppError(.renderFailed)
     }
     let weights = zip(skin, keep).map { UInt8(UInt16($0) * UInt16($1) / 255) }
-    guard let mask = featheredImage(weights, width: width, height: height) else {
+    guard let mask = featheredImage(weights, width: width, height: height),
+      let faceImage = grayImage(skin, width: width, height: height),
+      let lipsImage = featheredImage(lips, width: width, height: height)
+    else {
       throw AppError(.renderFailed)
     }
-    return SkinMask(image: mask)
+    return SkinMask(image: mask, face: faceImage, lips: lipsImage)
   }
 
   /// Body and face skin confidence added together and lifted off `confidenceFloor`,
@@ -60,14 +64,7 @@ nonisolated enum SkinMaskBuilder {
   private static func featureCutout(faces: [[NormalizedLandmark]], width: Int, height: Int)
     -> [UInt8]?
   {
-    var keep = [UInt8](repeating: 255, count: width * height)
-    let drawn = keep.withUnsafeMutableBytes { bytes -> Bool in
-      guard
-        let context = CGContext(
-          data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
-          bitmapInfo: CGImageAlphaInfo.none.rawValue)
-      else { return false }
+    drawnWeights(on: 255, width: width, height: height) { context in
       context.setFillColor(gray: 0, alpha: 1)
       context.setStrokeColor(gray: 0, alpha: 1)
       // A stroke straddles the outline, so half its width grows the cut-out.
@@ -76,22 +73,58 @@ nonisolated enum SkinMaskBuilder {
       for face in faces {
         for feature in SkinRegion.excludedFeatures {
           let indices = Set(feature.flatMap { [$0.start, $0.end] })
-          // Landmarks run top-down; Core Graphics runs bottom-up.
-          let points = indices.filter(face.indices.contains).map { index in
-            CGPoint(
-              x: Double(face[index].x) * Double(width),
-              y: (1 - Double(face[index].y)) * Double(height))
-          }
-          let outline = convexHull(points)
+          let outline = convexHull(points(Array(indices), of: face, width: width, height: height))
           guard outline.count >= 3 else { continue }
           context.addLines(between: outline)
           context.closePath()
           context.drawPath(using: .fillStroke)
         }
       }
+    }
+  }
+
+  /// 255 on each face's lips and 0 elsewhere, the opening between the lips included, so teeth
+  /// keep their colour. `nil` when Core Graphics cannot make the bitmap.
+  static func lipWeights(faces: [[NormalizedLandmark]], width: Int, height: Int) -> [UInt8]? {
+    drawnWeights(on: 0, width: width, height: height) { context in
+      context.setFillColor(gray: 1, alpha: 1)
+      for face in faces {
+        for outline in [SkinRegion.lipsOutline, SkinRegion.mouthOpening] {
+          context.addLines(between: points(outline, of: face, width: width, height: height))
+          context.closePath()
+        }
+        context.fillPath(using: .evenOdd)
+      }
+    }
+  }
+
+  /// One byte per pixel, top row first: `background` with `draw`'s shapes on it. `nil` when
+  /// Core Graphics cannot make the bitmap.
+  private static func drawnWeights(
+    on background: UInt8, width: Int, height: Int, draw: (CGContext) -> Void
+  ) -> [UInt8]? {
+    var weights = [UInt8](repeating: background, count: width * height)
+    let drawn = weights.withUnsafeMutableBytes { bytes -> Bool in
+      guard let context = grayContext(over: bytes, width: width, height: height) else {
+        return false
+      }
+      draw(context)
       return true
     }
-    return drawn ? keep : nil
+    return drawn ? weights : nil
+  }
+
+  /// Where landmarks lie in a bitmap of this size, in the order given. Numbers the face does not
+  /// have are left out.
+  private static func points(
+    _ indices: [Int], of face: [NormalizedLandmark], width: Int, height: Int
+  ) -> [CGPoint] {
+    // Landmarks run top-down; Core Graphics runs bottom-up.
+    indices.filter(face.indices.contains).map { index in
+      CGPoint(
+        x: Double(face[index].x) * Double(width),
+        y: (1 - Double(face[index].y)) * Double(height))
+    }
   }
 
   /// Softens the mask edge with a tent blur and wraps it as a gray image. `nil` when the
@@ -114,12 +147,24 @@ nonisolated enum SkinMaskBuilder {
       }
     }
     guard status == kvImageNoError else { return nil }
-    return feathered.withUnsafeMutableBytes { bytes in
-      CGContext(
-        data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-        bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
-        bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage()
+    return grayImage(feathered, width: width, height: height)
+  }
+
+  /// `nil` when Core Graphics cannot make the image.
+  private static func grayImage(_ weights: [UInt8], width: Int, height: Int) -> CGImage? {
+    var weights = weights
+    return weights.withUnsafeMutableBytes { bytes in
+      grayContext(over: bytes, width: width, height: height)?.makeImage()
     }
+  }
+
+  private static func grayContext(
+    over bytes: UnsafeMutableRawBufferPointer, width: Int, height: Int
+  ) -> CGContext? {
+    CGContext(
+      data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+      bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGImageAlphaInfo.none.rawValue)
   }
 
   /// Convex hull by Andrew's monotone chain. Landmark contours come as unordered

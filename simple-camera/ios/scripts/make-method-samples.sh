@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes the fixed pictures of the camera's method row: the same square of the sample photo, as
-# shot and as classic corrects it now. Run it again after changing the classic recipe.
+# shot and as each method corrects it now. Run it again after changing a recipe.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -22,3 +22,4 @@ make_sample() {
 
 make_sample "$photo" "$samples/method-off.png"
 make_sample "$work/classic/method-sample.jpg" "$samples/method-classic.png"
+make_sample "$work/bright/method-sample.jpg" "$samples/method-bright.png"
