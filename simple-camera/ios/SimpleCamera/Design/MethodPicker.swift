@@ -1,7 +1,7 @@
 import CoreGraphics
 import SwiftUI
 
-/// The correction method row: one photo thumbnail per method, in `CorrectionMethod` order.
+/// The correction method row: one thumbnail per method, in `CorrectionMethod` order.
 struct MethodPicker: View {
   let selected: CorrectionMethod
   /// `nil` draws an empty grouped square.

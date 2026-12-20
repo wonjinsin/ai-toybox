@@ -219,7 +219,7 @@
       "name": "Correction Method Picker",
       "kind": "custom",
       "refersTo": "method-thumb",
-      "description": "시그니처. 사진 썸네일로 보정 방식을 고르는 줄. 왼쪽 정렬, 방식이 늘면 가로 스크롤. 강도 조절 없음.",
+      "description": "시그니처. 썸네일로 보정 방식을 고르는 줄. 왼쪽 정렬, 방식이 늘면 가로 스크롤. 강도 조절 없음.",
       "html": "<div class=\"ds-methods\" role=\"radiogroup\" aria-label=\"보정 방식\"><button class=\"ds-method\" role=\"radio\" aria-checked=\"false\"><span class=\"ds-thumb\"></span>없음</button><button class=\"ds-method\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-thumb\"></span>classic</button></div>",
       "css": ".ds-methods { display: flex; gap: 14px; padding: 4px 24px; overflow-x: auto; background: var(--bg, #FFFFFF); } .ds-method { flex: none; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; font-family: -apple-system, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif; font-size: 12px; font-weight: 500; color: var(--label-2, #636366); } .ds-thumb { width: 56px; height: 56px; border-radius: 12px; background: var(--separator, #E5E5EA); } .ds-method[aria-checked=\"true\"] { color: var(--accent, #E0245E); font-weight: 700; } .ds-method[aria-checked=\"true\"] .ds-thumb { box-shadow: 0 0 0 2px var(--bg, #FFFFFF), 0 0 0 4px var(--accent, #E0245E); } .ds-method:focus-visible { outline: 2px solid var(--accent, #E0245E); outline-offset: 2px; }"
     },
@@ -294,7 +294,7 @@
     "keyCharacteristics": [
       "사진이 화면 위 520pt(3:4)를 채우고, 보이는 범위가 곧 저장 범위다.",
       "흰 시트와 시스템 회색 위 검정 글자, 강조색은 장미빛 핑크 하나.",
-      "보정은 사진 썸네일로 방식을 고르기만 한다. 강도 조절이 없다.",
+      "보정은 썸네일로 방식을 고르기만 한다. 강도 조절이 없다.",
       "SF Pro와 iOS 글자 스타일, SF Symbols 선 아이콘.",
       "평면에 가깝다. 깊이는 흰 면과 회색 띠의 톤 차이로 내고, 그림자는 저장 HUD 하나뿐이다."
     ],
@@ -332,7 +332,7 @@
     ],
     "dos": [
       "Do 미리보기를 화면 맨 위 0~520pt(3:4)에 두고, 흰 시트를 520pt(편집 화면은 620pt)에서 시작한다.",
-      "Do 보정 방식은 56pt 사진 썸네일 줄로 보여 주고, 왼쪽 정렬하며, 방식이 늘면 가로 스크롤로 받는다.",
+      "Do 보정 방식은 56pt 썸네일 줄로 보여 주고, 왼쪽 정렬하며, 방식이 늘면 가로 스크롤로 받는다.",
       "Do 선택 상태는 2pt 흰 틈 + 2pt `accent`(#E0245E) 링과 `accent` 700 라벨로 표시한다.",
       "Do 썸네일 줄, 촬영 줄, 원본 비교 버튼을 24pt 가장자리에 맞춘다.",
       "Do 편집 화면에서 앨범 사진을 자르지 않고 contain으로 보여 준다.",
