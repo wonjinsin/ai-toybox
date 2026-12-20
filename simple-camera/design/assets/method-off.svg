@@ -16,7 +16,7 @@
   <circle cx="107.4" cy="88.8" r="2.4" fill="#FFFFFF"/>
   <path d="M81 103c2 2 4 2 6 0" fill="none" stroke="#DBAD8C" stroke-width="3" stroke-linecap="round"/>
   <path d="M74 115c5 6 15 6 20 0" fill="none" stroke="#C2485C" stroke-width="3.4" stroke-linecap="round"/>
-  <g fill="#B97B5B">
+  <g fill="#B97B5B" opacity="1">
     <circle cx="51" cy="105" r="1.7"/>
     <circle cx="58" cy="109" r="1.8"/>
     <circle cx="65" cy="105" r="1.6"/>
@@ -24,7 +24,7 @@
     <circle cx="110" cy="109" r="1.8"/>
     <circle cx="117" cy="105" r="1.7"/>
   </g>
-  <g fill="#D6695C">
+  <g fill="#D6695C" opacity="1">
     <circle cx="98" cy="125" r="2.8"/>
     <circle cx="87" cy="81" r="2.4"/>
   </g>
