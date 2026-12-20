@@ -18,8 +18,8 @@ nonisolated struct ClassicRecipe: Sendable {
   let rosinessAmount: Float
   /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
   let sharpenAmount: Float
-  /// Light and colour for the whole picture, after the stages above. With `nil` a picture
-  /// without a face stays untouched.
+  /// Light and colour for the whole picture, after the stages above. `nil` skips this
+  /// stage, and callers then leave a picture without a face untouched.
   let tone: Tone?
 
   /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.

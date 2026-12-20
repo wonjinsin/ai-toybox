@@ -23,7 +23,7 @@ nonisolated final class ClassicFrameRenderer {
   }
 
   /// Returns a new frame corrected under `mask`, which is `nil` for a frame without a face or
-  /// without an answer yet.
+  /// without an answer.
   /// Waits for the GPU, so a camera that drops late frames skips the ones that arrive meanwhile
   /// instead of queueing them.
   func render(_ frame: CVPixelBuffer, mask: SkinMask?, recipe: ClassicRecipe) throws
