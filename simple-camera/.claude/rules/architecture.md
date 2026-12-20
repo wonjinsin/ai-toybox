@@ -42,6 +42,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | `SimpleCamera/Shared/` | `AppError`, 로그 카테고리 | 제품 판단, 화면 문구 |
 | `SimpleCamera/Resources/Models/` | 내려받은 모델 파일(git 제외) | 손으로 만든 파일 |
 | `SimpleCamera/Resources/MethodSamples/` | 카메라 방식 줄의 고정 예시 사진(스크립트로 만듦, 원본 `design/assets/`) | 실제 지인 얼굴 사진, 상용 앱 결과 |
+| `SimpleCamera/Resources/Assets.xcassets/` | 앱 아이콘(라이트·다크·틴트, 원본 `design/logo/fan/`) | 색 토큰(`Design/`에 있다) |
 | `SimpleCameraTests/` | 위와 같은 폴더 구조, `Fixtures/` | 앱 코드 |
 | `project.yml`, `scripts/`, `README.md` | XcodeGen 설정, 모델 받기, 비교 세트 classic 결과와 방식 예시 그림 만들기, 설치 순서 | 생성된 xcodeproj |
 
