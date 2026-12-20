@@ -184,6 +184,6 @@ final class EditModel {
   `MethodPicker.sheetTopPadding`을 쓴다(DESIGN.md "같은 줄이 같은 자리"). 편집 화면과 같은
   `MethodStore`를 쓴다. 편집 화면을 닫으면 그 화면에서 고른 방식을 다시 읽는다.
 - 카메라의 방식 썸네일은 앱에 넣어 둔 고정 그림이다(`MethodSample`, `Resources/MethodSamples/`. 사용자 결정,
-  2026-12-20). 전에는 1초마다 실시간 화면을 찍어 다시 보정했다. 그림은 `scripts/make-method-samples.sh`가 같은
-  인물 사진의 원본과 실제 classic 결과에서 자른다. classic 레시피를 바꾸면 다시 만든다. 편집 화면의 썸네일은
+  2026-12-20). 전에는 1초마다 실시간 화면을 찍어 다시 보정했다. 직접 그린 캐릭터이고 실제
+  보정 결과가 아니다(원본 `design/assets/method-*.svg`, ios/README.md). 편집 화면의 썸네일은
   그대로 고른 사진의 결과다.
