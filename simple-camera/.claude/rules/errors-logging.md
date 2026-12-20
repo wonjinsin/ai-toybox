@@ -44,7 +44,8 @@ nonisolated struct AppError: Error, Sendable, Equatable {
 
 ## 오류가 아닌 것
 
-- 얼굴 없음: 원본을 그대로 돌려준다(correction.md).
+- 얼굴 없음: 피부 보정 없이 돌려준다. `classic`은 원본 그대로이고 `bright`는 사진 전체 톤만 들어간다
+  (correction.md).
 - 카메라 권한 거부: 권한 없음 화면 상태다. 알림을 띄우지 않는다.
 - 사용자가 고른 방식의 취소: 조용히 끝난다.
 
@@ -55,7 +56,7 @@ nonisolated struct AppError: Error, Sendable, Equatable {
 - 실패는 처리하는 곳(화면 모델)에서 한 번만 `error` 수준으로 남긴다. Correction, Photos,
   Camera 구현은 오류를 던질 뿐 로그를 쓰지 않는다.
 - 예외: 실시간 미리보기(`LiveCorrector`)는 마스크 요청이 실패한 프레임과, 답이 0.5초 넘게 끊긴 뒤의 프레임을
-  원본으로 보이고, 렌더가 실패하면 그 프레임을 원본으로 보인다. 둘 다 로그를 남기지 않는다(concurrency.md
+  마스크 없이 보이고(concurrency.md), 렌더가 실패하면 그 프레임을 원본으로 보인다. 둘 다 로그를 남기지 않는다(concurrency.md
   "프레임마다 로그를 쓰지 않는다"). 같은 원인은 그 방식으로 촬영하면 오류 알림과 로그로 나온다.
 - 남기는 값: `code.rawValue`, `causeType`. 사용자 사진에서 나온 값과 경로는 남기지 않는다.
   보간 값이 사용자 정보일 수 있으면 `privacy: .private`를 붙인다.

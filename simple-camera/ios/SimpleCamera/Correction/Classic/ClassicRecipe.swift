@@ -18,8 +18,8 @@ nonisolated struct ClassicRecipe: Sendable {
   let rosinessAmount: Float
   /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
   let sharpenAmount: Float
-  /// Light and colour for the whole picture, after the stages above. `nil` leaves everything
-  /// outside skin as shot, and a picture without a face untouched.
+  /// Light and colour for the whole picture, after the stages above. With `nil` a picture
+  /// without a face stays untouched.
   let tone: Tone?
 
   /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.
@@ -30,7 +30,8 @@ nonisolated struct ClassicRecipe: Sendable {
   /// Airy and clear: classic's smoothing, with the skin tone stages replaced by `tone`. Tuned
   /// against the colours measured in a photo the user picked as the goal.
   static let bright = ClassicRecipe(
-    smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
+    smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
+    detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
     whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
     tone: Tone(shadowLift: 0.8, faceLight: 0.95, coolness: 0.02, lipDepth: 0.19))
 }

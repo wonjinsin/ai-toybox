@@ -61,7 +61,7 @@ struct LiveCorrectorTests {
   }
 
   /// The whole-picture tone must not come and go with the face, nor with the first mask.
-  @Test func brightTonesEveryFrameWithOrWithoutAMask() async throws {
+  @Test func brightTonesFramesWithoutAnAnswerOrAFace() async throws {
     let provider = RecordingLiveSkinMaskProvider()
     let corrector = LiveCorrector(skinMaskProvider: provider)
     corrector.select(.bright)

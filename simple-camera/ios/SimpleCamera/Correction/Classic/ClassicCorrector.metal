@@ -81,9 +81,9 @@ static float3 liftShadows(float3 rgb, float amount) {
   return rgb * (1.0 + amount * shade * shade * headroom);
 }
 
-// Lays the same light over every channel, as a lamp in front of the face would: shading gets
-// softer and the red in skin stays as strong as it was. Pupils and brows get little of it, and
-// the headroom keeps highlights apart.
+// Lays the same light over every channel, as a lamp in front of the face would, so the red in
+// skin stays as strong as it was. Pupils and brows get little of it, and the headroom keeps
+// highlights apart.
 static float3 lightFace(float3 rgb, float amount) {
   float luma = dot(rgb, kLumaWeights);
   return rgb + amount * luma * luma * (1.0 - max3(rgb.r, rgb.g, rgb.b));

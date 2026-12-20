@@ -13,9 +13,9 @@ paths:
 | `CorrectionPipeline` 분기 | `SkinMaskProvider` 대역 | 시뮬레이터 |
 | Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
 | `bright`의 톤 단계(전체, 얼굴, 입술) | 단색 사진 + 미리 만든 지도, `BrightToneTests` | 시뮬레이터 |
-| MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·입술·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호)에만 | 시뮬레이터, 안 되면 실기기 |
+| MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·입술·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호·입술 랜드마크 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
-| 실시간 보정(프레임과 마스크 짝, 답이 없을 때 원본, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
+| 실시간 보정(프레임과 마스크 짝, 답이 없을 때 마스크 없는 프레임, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
 | 미리보기 그리기(덮어 채우기, 방향) | `PreviewDrawerTests`, 작은 프레임에 표시 점, 그리는 곳은 `MTKView`와 같은 `CAMetalLayer` drawable(픽셀 버퍼 텍스처는 위아래가 반대로 나온다) | 시뮬레이터 |
 | 카메라 미리보기·촬영, 프레임 수 | 직접 조작, Instruments | 실기기만 |
 
@@ -50,6 +50,7 @@ paths:
   있을 때만 돈다(`scripts/export-compare-set.sh`, `scripts/make-method-samples.sh`). 실제 모델을 쓰지만 위 표의 통합 테스트로 세지 않는다.
 - Metal 단계 테스트는 레시피의 다른 단계를 0으로 두고 한 단계씩 본다. 피부 단계가 마스크 밖을
   건드리지 않는다는 테스트는 샤픈을 0, 톤을 `nil`로 둔다. 그 둘만 일부러 마스크 밖을 바꾸기 때문이다.
+  예외로 `BrightToneTests`는 `.bright` 레시피를 그대로 돌린다. 값까지 포함한 결과가 기준이기 때문이다.
 
 ```swift
 actor RecordingSkinMaskProvider: SkinMaskProvider {

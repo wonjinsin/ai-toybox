@@ -203,7 +203,7 @@ extension ClassicCorrector {
     }
 
     /// The face and lip weights of `mask` in the order `applyTone` binds them, at their own
-    /// size: the GPU stretches them, which costs a live frame far less than drawing them big.
+    /// size: the GPU stretches them to the picture.
     func toneWeights(from mask: SkinMask?) throws -> [any MTLTexture] {
       [try weightTexture(of: mask?.face), try weightTexture(of: mask?.lips)]
     }

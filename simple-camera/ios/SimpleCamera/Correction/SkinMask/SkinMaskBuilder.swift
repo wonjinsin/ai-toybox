@@ -158,6 +158,7 @@ nonisolated enum SkinMaskBuilder {
     }
   }
 
+  /// Draws into `bytes`, one per pixel. `nil` when Core Graphics cannot make the context.
   private static func grayContext(
     over bytes: UnsafeMutableRawBufferPointer, width: Int, height: Int
   ) -> CGContext? {

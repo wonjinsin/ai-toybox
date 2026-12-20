@@ -11,9 +11,9 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   /// One name for both ends of the ask-to-answer interval, so they can't drift apart.
   private static let maskSignpostName: StaticString = "live mask"
 
-  /// How far the camera may get ahead of the last answered frame before frames are shown plain
-  /// again, so the preview keeps moving when masks stop coming. Well past a normal answer, or
-  /// the correction would blink.
+  /// How far the camera may get ahead of the last answered frame before frames are shown
+  /// without a mask again, so the preview keeps moving when masks stop coming. Well past a
+  /// normal answer, or the correction would blink.
   static let patience = CMTime(value: 500, timescale: 1000)
 
   /// How many frames wait for a mask at once. MediaPipe works on one frame and keeps one more;
