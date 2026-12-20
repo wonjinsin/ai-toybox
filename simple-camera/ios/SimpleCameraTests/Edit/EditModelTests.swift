@@ -28,7 +28,7 @@ struct EditModelTests {
     EditModel(
       photo: photo ?? self.photo,
       pipeline: CorrectionPipeline(
-        skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard)),
+        skinMaskProvider: provider, classicCorrector: ClassicCorrector()),
       methodStore: methodStore, photoSaver: saver, lastSavedPhotoStore: lastSavedPhotoStore)
   }
 
@@ -199,7 +199,7 @@ struct EditModelTests {
     await model.save()
 
     let saved = try #require(await saver.savedPhotos.first)
-    let expected = try await ClassicCorrector(recipe: .standard).render(image, mask: mask)
+    let expected = try await ClassicCorrector().render(image, mask: mask, recipe: .standard)
     #expect(try rgbaPixels(of: saved) == rgbaPixels(of: expected))
     #expect(try rgbaPixels(of: saved) != rgbaPixels(of: image))
   }

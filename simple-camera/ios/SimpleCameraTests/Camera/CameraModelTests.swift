@@ -24,7 +24,7 @@ struct CameraModelTests {
     lastSavedPhotoStore otherStore: LastSavedPhotoStore? = nil
   ) -> CameraModel {
     let pipeline = CorrectionPipeline(
-      skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))
+      skinMaskProvider: provider, classicCorrector: ClassicCorrector())
     let lastSavedPhotoStore = otherStore ?? lastSavedPhotoStore
     return CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore, cameraPositionStore: cameraPositionStore,
@@ -235,7 +235,7 @@ struct CameraModelTests {
 
     let saved = try #require(await saver.savedPhotos.first)
     let captured = try await CapturedPhoto.uprightThreeByFour(from: data)
-    let expected = try await ClassicCorrector(recipe: .standard).render(captured, mask: mask)
+    let expected = try await ClassicCorrector().render(captured, mask: mask, recipe: .standard)
     #expect(try rgbaPixels(of: saved) == rgbaPixels(of: expected))
   }
 

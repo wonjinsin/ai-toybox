@@ -16,4 +16,12 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
     case .classic: "classic"
     }
   }
+
+  /// How this method corrects. `nil` leaves the picture as shot.
+  var recipe: ClassicRecipe? {
+    switch self {
+    case .off: nil
+    case .classic: .standard
+    }
+  }
 }

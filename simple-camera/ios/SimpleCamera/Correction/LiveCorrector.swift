@@ -2,8 +2,8 @@ import CoreMedia
 import CoreVideo
 import Foundation
 
-/// Corrects live camera frames for the preview with the chosen method. A classic frame is held
-/// until its own skin mask arrives and is shown with that mask, so the correction never trails a
+/// Corrects live camera frames for the preview with the chosen method. A frame to correct is
+/// held until its own skin mask arrives and is shown with that mask, so the correction never trails a
 /// moving face; the preview runs behind the camera by that wait. The passes are the photo
 /// path's. Frames arrive one at a time on the camera's frame queue; the other calls may come
 /// from any thread.
@@ -21,7 +21,7 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   private static let maxWaiting = 2
 
   private let skinMaskProvider: any LiveSkinMaskProvider
-  private let renderer: ClassicFrameRenderer
+  private let renderer = ClassicFrameRenderer()
   private let queue = DispatchQueue(label: "com.wonjinsin.SimpleCamera.live-correction")
   private var method = CorrectionMethod.defaultMethod
   /// Frames sent for a mask and not answered yet, oldest first.
@@ -35,9 +35,8 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   /// Bumped when the waiting frames are dropped, so answers to them are thrown away.
   private var generation = 0
 
-  init(skinMaskProvider: any LiveSkinMaskProvider, recipe: ClassicRecipe) {
+  init(skinMaskProvider: any LiveSkinMaskProvider) {
     self.skinMaskProvider = skinMaskProvider
-    renderer = ClassicFrameRenderer(recipe: recipe)
   }
 
   /// The method later frames are corrected with.
@@ -61,23 +60,22 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
   /// runs on this object's queue.
   func correct(_ frame: CVPixelBuffer, at time: CMTime, show: @escaping Show) {
     queue.sync {
-      switch method {
-      case .off:
+      guard method.recipe != nil else {
         show(frame, frame)
-      case .classic:
-        let entry = WaitingFrame(picture: frame, time: time, show: show)
-        // Still sent for a mask: its answer tells that masks are coming.
-        if !masksAreComing(at: time) { self.show(frame, for: entry) }
-        waiting.removeAll { time - $0.time > Self.patience }
-        guard waiting.count < Self.maxWaiting else { return }
-        do {
-          try askForMask(entry)
-          waiting.append(entry)
-        } catch {
-          // No answer will come, so it can't wait for one. The same cause shows as an error when
-          // a photo is taken, so it isn't reported here every frame.
-          self.show(frame, for: entry)
-        }
+        return
+      }
+      let entry = WaitingFrame(picture: frame, time: time, show: show)
+      // Still sent for a mask: its answer tells that masks are coming.
+      if !masksAreComing(at: time) { self.show(frame, for: entry) }
+      waiting.removeAll { time - $0.time > Self.patience }
+      guard waiting.count < Self.maxWaiting else { return }
+      do {
+        try askForMask(entry)
+        waiting.append(entry)
+      } catch {
+        // No answer will come, so it can't wait for one. The same cause shows as an error when
+        // a photo is taken, so it isn't reported here every frame.
+        self.show(frame, for: entry)
       }
     }
   }
@@ -131,13 +129,13 @@ nonisolated final class LiveCorrector: @unchecked Sendable {  // State is touche
 
   /// `frame` itself when it has no face. Waits for the GPU.
   private func corrected(_ frame: CVPixelBuffer, mask: SkinMask?) -> CVPixelBuffer {
-    guard let mask else { return frame }
+    guard let mask, let recipe = method.recipe else { return frame }
     // A frame that fails to render is shown plain; the next one tries again.
     let rendered = Log.signposter.withIntervalSignpost(
       "render frame", id: .exclusive,
       "\(CVPixelBufferGetWidth(frame))x\(CVPixelBufferGetHeight(frame))"
     ) {
-      try? renderer.render(frame, mask: mask)
+      try? renderer.render(frame, mask: mask, recipe: recipe)
     }
     return rendered ?? frame
   }

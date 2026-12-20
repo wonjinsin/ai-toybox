@@ -2,11 +2,10 @@ import CoreGraphics
 import CoreVideo
 import Metal
 
-/// Runs the classic recipe on live camera frames with the same passes as `ClassicCorrector`,
+/// Runs a recipe on live camera frames with the same passes as `ClassicCorrector`,
 /// so the preview shows the correction the saved photo gets. Keeps its buffers between frames
 /// of one size, so it must be used from one queue at a time.
 nonisolated final class ClassicFrameRenderer {
-  private let recipe: ClassicRecipe
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: ClassicCorrector.Kernels?
   /// `nil` when Core Video can't share frames with Metal; `render` then throws `.renderFailed`.
@@ -14,8 +13,7 @@ nonisolated final class ClassicFrameRenderer {
   /// Buffers for the current frame size. `nil` before the first frame.
   private var buffers: FrameBuffers?
 
-  init(recipe: ClassicRecipe) {
-    self.recipe = recipe
+  init() {
     kernels = ClassicCorrector.Kernels()
     var cache: CVMetalTextureCache?
     if let device = kernels?.device {
@@ -26,7 +24,9 @@ nonisolated final class ClassicFrameRenderer {
 
   /// Returns a new frame with skin corrected under `mask`. Waits for the GPU, so a camera that
   /// drops late frames skips the ones that arrive meanwhile instead of queueing them.
-  func render(_ frame: CVPixelBuffer, mask: SkinMask) throws -> CVPixelBuffer {
+  func render(_ frame: CVPixelBuffer, mask: SkinMask, recipe: ClassicRecipe) throws
+    -> CVPixelBuffer
+  {
     guard let kernels, let textureCache else { throw AppError(.renderFailed) }
     let width = CVPixelBufferGetWidth(frame)
     let height = CVPixelBufferGetHeight(frame)

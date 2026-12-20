@@ -10,7 +10,7 @@ struct AVFoundationCameraSessionTests {
     let held = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
     let afterStop = try bgraPixelBuffer(of: try noisyImage(width: 48, height: 64))
     let provider = RecordingLiveSkinMaskProvider()
-    let liveCorrector = LiveCorrector(skinMaskProvider: provider, recipe: .standard)
+    let liveCorrector = LiveCorrector(skinMaskProvider: provider)
     let session = AVFoundationCameraSession(liveCorrector: liveCorrector)
     let shown = ShownPictures()
     func send(_ frame: CVPixelBuffer, at milliseconds: CMTimeValue) {

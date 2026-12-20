@@ -33,13 +33,21 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
     case .classic: "classic"
     }
   }
+
+  /// How this method corrects. `nil` leaves the picture as shot.
+  var recipe: ClassicRecipe? {
+    switch self {
+    case .off: nil
+    case .classic: .standard
+    }
+  }
 }
 ```
 
 ## 파이프라인 (앨범 편집과 촬영이 같이 쓴다)
 
-- 규칙: `apply(_:to:)`가 순서를 정한다. off면 그대로, classic이면 마스크를 구하고, 얼굴이
-  없으면 그대로, 있으면 classic을 실행한다. 단계 사이에서 취소를 확인한다.
+- 규칙: `apply(_:to:)`가 순서를 정한다. 레시피가 없는 방식(off)이면 그대로, 있으면 마스크를 구하고, 얼굴이
+  없으면 그대로, 있으면 그 레시피로 보정한다. 단계 사이에서 취소를 확인한다.
 - 실패 경로: 얼굴 없음은 오류가 아니고 입력을 그대로 돌려준다. 모델 파일이 없으면
   provider가 `AppError(.modelMissing)`을 던진다.
 - 확인: `photoWithoutFaceComesBackUnchanged`, `offNeverRunsFaceDetection`(testing.md).
@@ -70,16 +78,12 @@ nonisolated final class CorrectionPipeline: Sendable {
 
   @concurrent
   func apply(_ method: CorrectionMethod, to photo: CGImage) async throws -> CGImage {
-    switch method {
-    case .off:
-      return photo
-    case .classic:
-      guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
-        return photo  // No face: phase 1 never corrects.
-      }
-      try Task.checkCancellation()
-      return try await classicCorrector.render(photo, mask: mask)
+    guard let recipe = method.recipe else { return photo }
+    guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
+      return photo  // No face: phase 1 never corrects.
     }
+    try Task.checkCancellation()
+    return try await classicCorrector.render(photo, mask: mask, recipe: recipe)
   }
 }
 ```

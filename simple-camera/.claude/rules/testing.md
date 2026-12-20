@@ -74,7 +74,7 @@ struct CorrectionPipelineTests {
     let photo = try solidImage(width: 4, height: 4)  // Fixtures/TestImages.swift, gray 0.5.
     let provider = RecordingSkinMaskProvider(mask: nil)
     let pipeline = CorrectionPipeline(
-      skinMaskProvider: provider, classicCorrector: ClassicCorrector(recipe: .standard))
+      skinMaskProvider: provider, classicCorrector: ClassicCorrector())
 
     let result = try await pipeline.apply(.classic, to: photo)
 

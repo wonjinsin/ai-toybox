@@ -2,20 +2,18 @@ import CoreGraphics
 import Foundation
 import Metal
 
-/// Runs the classic recipe on the GPU: smoothing, texture, whitening and rosiness where
+/// Runs a recipe on the GPU: smoothing, texture, whitening and rosiness where
 /// the skin mask is set, sharpening only where it is 0.
 nonisolated final class ClassicCorrector: Sendable {
-  private let recipe: ClassicRecipe
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: Kernels?
 
-  init(recipe: ClassicRecipe) {
-    self.recipe = recipe
-    self.kernels = Kernels()
+  init() {
+    kernels = Kernels()
   }
 
   @concurrent
-  func render(_ photo: CGImage, mask: SkinMask) async throws -> CGImage {
+  func render(_ photo: CGImage, mask: SkinMask, recipe: ClassicRecipe) async throws -> CGImage {
     guard let kernels else { throw AppError(.renderFailed) }
     let width = photo.width
     let height = photo.height

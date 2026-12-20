@@ -18,7 +18,7 @@ struct CompareSetExport {
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     let pipeline = CorrectionPipeline(
       skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
-      classicCorrector: ClassicCorrector(recipe: .standard))
+      classicCorrector: ClassicCorrector())
 
     let names = try FileManager.default.contentsOfDirectory(atPath: originals.path())
       .filter {

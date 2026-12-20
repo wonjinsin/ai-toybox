@@ -12,15 +12,11 @@ nonisolated final class CorrectionPipeline: Sendable {
 
   @concurrent
   func apply(_ method: CorrectionMethod, to photo: CGImage) async throws -> CGImage {
-    switch method {
-    case .off:
-      return photo
-    case .classic:
-      guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
-        return photo  // No face: phase 1 never corrects.
-      }
-      try Task.checkCancellation()
-      return try await classicCorrector.render(photo, mask: mask)
+    guard let recipe = method.recipe else { return photo }
+    guard let mask = try await skinMaskProvider.skinMask(for: photo) else {
+      return photo  // No face: phase 1 never corrects.
     }
+    try Task.checkCancellation()
+    return try await classicCorrector.render(photo, mask: mask, recipe: recipe)
   }
 }

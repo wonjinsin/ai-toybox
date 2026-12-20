@@ -40,7 +40,7 @@ struct ClassicCorrectorTests {
       whitening: ClassicRecipe.standard.whiteningAmount,
       rosiness: ClassicRecipe.standard.rosinessAmount)
 
-    let result = try await ClassicCorrector(recipe: skinOnly).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: skinOnly)
 
     let before = try rgbaPixels(of: photo)
     let after = try rgbaPixels(of: result)
@@ -57,7 +57,7 @@ struct ClassicCorrectorTests {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let result = try await ClassicCorrector(recipe: recipe()).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe())
 
     let skin = (width / 2 + 2)..<(width - 2)  // Away from the soft mask edge.
     let before = redVariance(try rgbaPixels(of: photo), width: width, columns: skin)
@@ -69,7 +69,7 @@ struct ClassicCorrectorTests {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width / 2, height: height / 2))
 
-    let result = try await ClassicCorrector(recipe: recipe()).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe())
 
     let before = try rgbaPixels(of: photo)
     let after = try rgbaPixels(of: result)
@@ -87,8 +87,8 @@ struct ClassicCorrectorTests {
     let photo = try solidImage(width: width, height: height, gray: 0.7)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let result = try await ClassicCorrector(recipe: recipe(whitening: 1))
-      .render(photo, mask: mask)
+    let result = try await ClassicCorrector()
+      .render(photo, mask: mask, recipe: recipe(whitening: 1))
 
     let before = try rgbaPixels(of: photo)
     let after = try rgbaPixels(of: result)
@@ -103,7 +103,7 @@ struct ClassicCorrectorTests {
     let photo = try fixturePhoto("portrait")
     let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
 
-    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: .standard)
 
     let before = averageColor(try rgbaPixels(of: photo), width: photo.width, at: Self.rightCheek)
     let after = averageColor(try rgbaPixels(of: result), width: photo.width, at: Self.rightCheek)
@@ -157,8 +157,8 @@ struct ClassicCorrectorTests {
     let photo = try solidImage(width: width, height: height, red: 0.8, green: 0.6, blue: 0.5)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let result = try await ClassicCorrector(recipe: recipe(rosiness: 0.3))
-      .render(photo, mask: mask)
+    let result = try await ClassicCorrector()
+      .render(photo, mask: mask, recipe: recipe(rosiness: 0.3))
 
     let skin = CGRect(x: width - 10, y: 10, width: 5, height: 5)
     let before = averageColor(try rgbaPixels(of: photo), width: width, at: skin)
@@ -172,9 +172,9 @@ struct ClassicCorrectorTests {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let smooth = try await ClassicCorrector(recipe: recipe()).render(photo, mask: mask)
-    let textured = try await ClassicCorrector(recipe: recipe(texture: 0.5))
-      .render(photo, mask: mask)
+    let smooth = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe())
+    let textured = try await ClassicCorrector()
+      .render(photo, mask: mask, recipe: recipe(texture: 0.5))
 
     let skin = (width / 2 + 2)..<(width - 2)
     let smoothVariance = redVariance(try rgbaPixels(of: smooth), width: width, columns: skin)
@@ -187,8 +187,8 @@ struct ClassicCorrectorTests {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
 
-    let result = try await ClassicCorrector(recipe: recipe(sharpen: 0.5))
-      .render(photo, mask: mask)
+    let result = try await ClassicCorrector()
+      .render(photo, mask: mask, recipe: recipe(sharpen: 0.5))
 
     let outside = 2..<(width / 2 - 2)
     let before = redVariance(try rgbaPixels(of: photo), width: width, columns: outside)
@@ -202,9 +202,9 @@ struct ClassicCorrectorTests {
     let photo = try noisyImage(width: width, height: height)
     let mask = SkinMask(image: try halfMask(width: width, height: height, skin: skinWeight))
 
-    let plain = try await ClassicCorrector(recipe: recipe()).render(photo, mask: mask)
-    let sharpened = try await ClassicCorrector(recipe: recipe(sharpen: 1))
-      .render(photo, mask: mask)
+    let plain = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe())
+    let sharpened = try await ClassicCorrector()
+      .render(photo, mask: mask, recipe: recipe(sharpen: 1))
 
     let plainPixels = try rgbaPixels(of: plain)
     let sharpenedPixels = try rgbaPixels(of: sharpened)
@@ -224,7 +224,7 @@ struct ClassicCorrectorTests {
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, whiteningAmount: 0,
       rosinessAmount: 0, sharpenAmount: 0)
 
-    let result = try await ClassicCorrector(recipe: noSmoothing).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: noSmoothing)
 
     let before = try rgbaPixels(of: photo)
     let after = try rgbaPixels(of: result)
@@ -248,7 +248,7 @@ struct ClassicCorrectorTests {
   private func classicSkin(red: Double, green: Double, blue: Double) async throws -> AverageColor {
     let photo = try solidImage(width: width, height: height, red: red, green: green, blue: blue)
     let mask = SkinMask(image: try halfMask(width: width, height: height))
-    let result = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: .standard)
     return averageColor(
       try rgbaPixels(of: result), width: width,
       at: CGRect(x: width - 10, y: 10, width: 5, height: 5))

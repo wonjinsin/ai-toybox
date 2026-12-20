@@ -22,7 +22,7 @@ struct MediaPipeSkinMaskProviderTests {
     let photo = try fixturePhoto("cafe")
     let pipeline = CorrectionPipeline(
       skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
-      classicCorrector: ClassicCorrector(recipe: .standard))
+      classicCorrector: ClassicCorrector())
 
     let result = try await pipeline.apply(.classic, to: photo)
 

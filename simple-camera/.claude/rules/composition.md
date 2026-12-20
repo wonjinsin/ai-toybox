@@ -41,13 +41,13 @@ final class AppRoot {
     let lastSavedPhotoStore = LastSavedPhotoStore(directory: .applicationSupportDirectory)
     let pipeline = CorrectionPipeline(
       skinMaskProvider: MediaPipeSkinMaskProvider(bundle: .main),
-      classicCorrector: ClassicCorrector(recipe: .standard))
+      classicCorrector: ClassicCorrector())
     cameraModel = CameraModel(
       lastSavedPhotoStore: lastSavedPhotoStore,
       cameraPositionStore: CameraPositionStore(defaults: .standard),
       cameraSession: AVFoundationCameraSession(
         liveCorrector: LiveCorrector(
-          skinMaskProvider: MediaPipeLiveSkinMaskProvider(bundle: .main), recipe: .standard)),
+          skinMaskProvider: MediaPipeLiveSkinMaskProvider(bundle: .main))),
       methodStore: methodStore, pipeline: pipeline,
       photoSaver: photoSaver
     ) { photo in

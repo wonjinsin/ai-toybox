@@ -12,10 +12,10 @@ struct ClassicFrameRendererTests {
   @Test func liveFrameMatchesThePhotoPath() async throws {
     let photo = try noisyImage(width: 48, height: 64)
     let mask = SkinMask(image: try halfMask(width: 48, height: 64))
-    let saved = try await ClassicCorrector(recipe: .standard).render(photo, mask: mask)
-    let renderer = ClassicFrameRenderer(recipe: .standard)
+    let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: .standard)
+    let renderer = ClassicFrameRenderer()
 
-    let shown = try renderer.render(try bgraPixelBuffer(of: photo), mask: mask)
+    let shown = try renderer.render(try bgraPixelBuffer(of: photo), mask: mask, recipe: .standard)
 
     let expected = try rgbaPixels(of: saved)
     let actual = rgbaPixels(of: shown)
@@ -30,10 +30,10 @@ struct ClassicFrameRendererTests {
     CVBufferSetAttachment(
       frame, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_P3_D65,
       .shouldPropagate)
-    let renderer = ClassicFrameRenderer(recipe: .standard)
+    let renderer = ClassicFrameRenderer()
 
     let shown = try renderer.render(
-      frame, mask: SkinMask(image: try halfMask(width: 48, height: 64)))
+      frame, mask: SkinMask(image: try halfMask(width: 48, height: 64)), recipe: .standard)
 
     let primaries = CVBufferCopyAttachment(shown, kCVImageBufferColorPrimariesKey, nil)
     #expect(primaries as? String == kCVImageBufferColorPrimaries_P3_D65 as String)
@@ -44,12 +44,12 @@ struct ClassicFrameRendererTests {
     let photo = try noisyImage(width: 48, height: 64)
     let first = SkinMask(image: try halfMask(width: 48, height: 64))
     let second = SkinMask(image: try halfMask(width: 48, height: 64, skin: 0))
-    let saved = try await ClassicCorrector(recipe: .standard).render(photo, mask: second)
-    let renderer = ClassicFrameRenderer(recipe: .standard)
+    let saved = try await ClassicCorrector().render(photo, mask: second, recipe: .standard)
+    let renderer = ClassicFrameRenderer()
     let frame = try bgraPixelBuffer(of: photo)
-    _ = try renderer.render(frame, mask: first)
+    _ = try renderer.render(frame, mask: first, recipe: .standard)
 
-    let shown = try renderer.render(frame, mask: second)
+    let shown = try renderer.render(frame, mask: second, recipe: .standard)
 
     let expected = try rgbaPixels(of: saved)
     #expect(
