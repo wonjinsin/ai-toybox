@@ -11,4 +11,4 @@ destination="${DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}"
 TEST_RUNNER_COMPARE_SET_DIR="$set_dir" xcodebuild test -scheme SimpleCamera \
   -destination "$destination" -derivedDataPath build/DerivedData \
   -only-testing:SimpleCameraTests/CompareSetExport
-ls -1 "$set_dir"/*/
+find "$set_dir" -mindepth 2 -type f -not -path "$set_dir/originals/*"
