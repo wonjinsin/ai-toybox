@@ -62,7 +62,7 @@ nonisolated final class ClassicFrameRenderer {
       params: &params)
     if recipe.tone != nil {
       try kernels.runTone(
-        pass, on: buffers.corrected, mask: mask, drawn: buffers.mask, params: &params)
+        pass, on: buffers.corrected, mask: mask, skinWeight: buffers.mask, params: &params)
     }
     try pass.run(
       kernels.unpackFrame, buffers: [buffers.corrected], textures: [targetTexture],

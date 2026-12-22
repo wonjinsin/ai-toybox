@@ -22,13 +22,14 @@ struct ClassicCorrectorTests {
 
   /// The standard smoothing with the later stages set as given, so each test sees one stage.
   private func recipe(
-    texture: Float = 0, whitening: Float = 0, rosiness: Float = 0, sharpen: Float = 0
+    texture: Float = 0, shading: Float = 0, whitening: Float = 0, rosiness: Float = 0,
+    sharpen: Float = 0
   ) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
-      shadingAmount: 0, whiteningAmount: whitening, rosinessAmount: rosiness,
+      shadingAmount: shading, whiteningAmount: whitening, rosinessAmount: rosiness,
       sharpenAmount: sharpen, tone: nil)
   }
 
@@ -37,7 +38,7 @@ struct ClassicCorrectorTests {
     let photo = try fixturePhoto("portrait")
     let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
     let skinOnly = recipe(
-      texture: ClassicRecipe.standard.textureAmount,
+      texture: ClassicRecipe.standard.textureAmount, shading: ClassicRecipe.bright.shadingAmount,
       whitening: ClassicRecipe.standard.whiteningAmount,
       rosiness: ClassicRecipe.standard.rosinessAmount)
 

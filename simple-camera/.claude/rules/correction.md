@@ -124,19 +124,25 @@ nonisolated final class CorrectionPipeline: Sendable {
 
 ## bright의 톤 (2026-12-21)
 
-- `tone`이 있는 레시피만 마지막에 `applyTone`을 돈다. 순서는 그림자 올리기, 얼굴 빛, 입술, 노란 기 빼기다. classic은
+- `tone`이 있는 레시피만 마지막에 `averageNearbySkin`과 `applyTone`을 돈다. `applyTone`의 순서는 빛(그림자 올리기와
+  얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기다. classic은
   `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheFaceAndLipAreas`).
 - 그림자 올리기는 세 채널에 같은 비율을 곱하고, 얼굴 빛은 세 채널에 같은 값을 더한다. 목표 사진에서 배경과 옷은 색
-  비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가 낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
+  비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가
+  낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
 - 두 단계 모두 가장 밝은 채널이 흰색에 가까울수록 0으로 줄어 하이라이트와 진한 색이 뭉치지 않는다. 이 보장은 값이 1
   이하일 때만 맞다(`highlightsOnFairSkinStayApart`, `vividColorsOfTheWholePictureStayApart`).
 - 얼굴 빛은 눈, 눈썹, 입술까지 덮는 `face` 지도로 준다. 스무딩 마스크로 주면 눈가에 어두운 테두리가 남는다.
 - 윤곽(2026-12-22): 사용자가 색은 "괜찮은데" 콧대가 "희미해진 느낌"이라고 했다. 원인은 둘이라 두 곳에서 되돌린다.
   - 스무딩이 콧대 옆 경계를 편다. `shadingAmount`는 고운 결보다 넓은 음영을 밝기로만 되돌린다. 색까지 되돌리거나
     스무딩 반경을 줄이면 볼의 붉은 얼룩이 살아난다(`shadingLeavesBlotchesOfColorEvenedOut`).
-  - 두 빛은 밝은 픽셀을 덜 올려서 음영을 누른다. 피부가 밝을수록 심하다. `contour`는 빛의 양을 주변 피부 밝기로
-    정하고 그 위에 픽셀의 음영을 다시 얹는다. 음영을 고정 비율로 키우면 밝은 피부에는 모자라고 어두운 피부에는
-    지나치다(`brightKeepsTheShapeOfANose`).
+  - 두 빛은 밝은 픽셀일수록 작은 비율로 올려서 음영을 누른다. 피부가 밝을수록 심하다. `contour`는 빛의 양을 주변
+    피부 밝기로 정하고 그 위에 픽셀의 음영을 다시 얹는다(`brightKeepsTheShapeOfANose`). 음영을 고정 비율로 키우는
+    방식은 계산해 보니 밝은 피부에 모자라고 어두운 피부에 지나쳐서 쓰지 않는다.
+  - 한계: 흰색에 가까운 피부는 밝아질 여유가 없어 음영이 준다. 가장 밝은 채널이 0.85, 0.90, 0.96인 피부에 남는
+    넓은 음영은 원본의 0.78, 0.68, 0.54배다(`contour` 없이는 0.55, 0.44, 0.28배. 셰이더 식으로 계산, 2026-12-22).
+  - 주변 밝기로 바꾼 값은 흰색을 넘을 수 있다. 그때 빛이 음수가 되면 밝은 피부의 붉은 자국이 원본보다 어두워지므로
+    `headroom`은 0에서 멈춘다(`patchesOnFairSkinGetBrighter`).
 - 주변 피부 밝기는 `averageNearbySkin`이 성긴 격자 텍스처에 구한다. 픽셀마다 넓게 훑으면 실시간 프레임에 너무 비싸다.
   스무딩 마스크로 무게를 줘서 머리카락 옆에 밝은 선이 생기지 않는다(`skinBesideHairGetsNoOutline`). 주변과의 차이는
   20%까지만 보고(콧구멍, `darkSpotsOnSkinStayReadable`), 밝은 쪽은 흰색에 가까우면 줄인다

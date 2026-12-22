@@ -47,7 +47,8 @@ nonisolated final class ClassicCorrector: Sendable {
       kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
       params: &params)
     if recipe.tone != nil {
-      try kernels.runTone(pass, on: correctedBuffer, mask: mask, drawn: maskBuffer, params: &params)
+      try kernels.runTone(
+        pass, on: correctedBuffer, mask: mask, skinWeight: maskBuffer, params: &params)
     }
 
     // The CGContext reads photoBuffer, so the result is copied back into it.
@@ -211,12 +212,12 @@ extension ClassicCorrector {
       self.unpackFrame = unpackFrame
     }
 
-    /// Encodes the passes for a recipe's tone after the skin passes wrote `corrected`. `drawn` is
-    /// the skin weight of `mask` at the picture's size; the face and lip weights stay at their
-    /// own size, since the GPU stretches them.
+    /// Encodes the passes for a recipe's tone after the skin passes wrote `corrected`.
+    /// `skinWeight` is `mask` drawn at the picture's size. The face and lip weights stay at
+    /// their own size, since the GPU stretches them.
     func runTone(
-      _ pass: PassEncoder, on corrected: any MTLBuffer, mask: SkinMask?, drawn: any MTLBuffer,
-      params: inout ClassicParams
+      _ pass: PassEncoder, on corrected: any MTLBuffer, mask: SkinMask?,
+      skinWeight: any MTLBuffer, params: inout ClassicParams
     ) throws {
       // Cells a third of the radius apart are close enough to blend without steps.
       let cell = max(1, Int(params.contourRadius) / 3)
@@ -231,9 +232,9 @@ extension ClassicCorrector {
         throw AppError(.renderFailed)
       }
       try grid.run(
-        averageNearbySkin, buffers: [corrected, drawn], textures: [nearby], params: &params)
+        averageNearbySkin, buffers: [corrected, skinWeight], textures: [nearby], params: &params)
       try pass.run(
-        applyTone, buffers: [corrected, drawn],
+        applyTone, buffers: [corrected, skinWeight],
         textures: [weightTexture(of: mask?.face), weightTexture(of: mask?.lips), nearby],
         params: &params)
     }
@@ -255,9 +256,9 @@ extension ClassicCorrector {
     }
   }
 
-  /// Encodes one compute pass over every pixel. Buffers and textures each bind from index 0 in
-  /// order and the params go right after the buffers, matching every kernel in
-  /// ClassicCorrector.metal.
+  /// Encodes one compute pass over `width` × `height` pixels or grid cells. Buffers and textures
+  /// each bind from index 0 in order and the params go right after the buffers, matching every
+  /// kernel in ClassicCorrector.metal.
   nonisolated struct PassEncoder {
     let commandBuffer: any MTLCommandBuffer
     let width: Int

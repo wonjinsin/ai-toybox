@@ -22,10 +22,10 @@ struct ClassicParams {
 };
 
 constant float3 kLumaWeights = float3(0.299, 0.587, 0.114);
-// The mean of nearby skin comes from this many samples on each side of a pixel, both ways.
+// The mean of nearby skin comes from this many samples on each side of a grid cell, both ways.
 constant int kContourSamples = 6;
 // Most that a pixel may differ from nearby skin and still get all of its shade back, as a share
-// of that brightness. Without it nostrils turn black.
+// of that brightness. Without it nostrils come out too dark.
 constant float kContourLimit = 0.2;
 
 // Plain box mean over `detailRadius` around a pixel, clamped at the photo edge. The gap
@@ -88,12 +88,17 @@ static float3 addRosiness(float3 rgb, float amount) {
   return rgb + float3(red, -red * kLumaWeights.r / kLumaWeights.g, 0.0);
 }
 
+// How far a colour's brightest channel is from white. `addLight` may ask about colours past
+// white, where the stages below must add nothing instead of taking light away.
+static float headroom(float3 rgb) {
+  return max(1.0 - max3(rgb.r, rgb.g, rgb.b), 0.0);
+}
+
 // Brightens dark parts most and fades out toward white. All channels grow by one factor, so
 // colour stays. Headroom instead of a plain fade keeps vivid colours from clipping.
 static float3 liftShadows(float3 rgb, float amount) {
   float shade = 1.0 - dot(rgb, kLumaWeights);
-  float headroom = 1.0 - max3(rgb.r, rgb.g, rgb.b);
-  return rgb * (1.0 + amount * shade * shade * headroom);
+  return rgb * (1.0 + amount * shade * shade * headroom(rgb));
 }
 
 // Lays the same light over every channel, as a lamp in front of the face would, so the red in
@@ -101,24 +106,28 @@ static float3 liftShadows(float3 rgb, float amount) {
 // highlights apart.
 static float3 lightFace(float3 rgb, float amount) {
   float luma = dot(rgb, kLumaWeights);
-  return rgb + amount * luma * luma * (1.0 - max3(rgb.r, rgb.g, rgb.b));
+  return rgb + amount * luma * luma * headroom(rgb);
 }
 
-// Lights a pixel like the two stages above. They give a light pixel less than a dark one, which
-// flattens a nose, so on skin this lights the brightness of the skin around the pixel instead and
+static float3 addPlainLight(float3 rgb, float face, constant ClassicParams &params) {
+  return lightFace(liftShadows(rgb, params.shadowLift), params.faceLight * face);
+}
+
+// Adds light without flattening a nose. Plain light brightens a light pixel by a smaller factor
+// than a dark one, so on skin this lights the brightness of the skin around the pixel instead and
 // lays the pixel's own light or shade over that. `share` is how much of this to take. `nearby` is
 // what `averageNearbySkin` wrote.
 static float3 addLight(float3 rgb, float face, float2 nearby, float share,
                        constant ClassicParams &params) {
-  float3 lit = lightFace(liftShadows(rgb, params.shadowLift), params.faceLight * face);
+  float3 lit = addPlainLight(rgb, face, params);
   if (share == 0 || nearby.g == 0) {
     return lit;
   }
   float shading = dot(rgb, kLumaWeights) / max(nearby.r / nearby.g, 0.05);
   shading = clamp(shading, 1.0 - kContourLimit, 1.0 + kContourLimit);
-  float3 even = lightFace(liftShadows(rgb / shading, params.shadowLift), params.faceLight * face);
+  float3 even = addPlainLight(rgb / shading, face, params);
   // Fading the lighter side out toward white keeps highlights from clipping.
-  float room = shading > 1.0 ? min(4.0 * (1.0 - max3(lit.r, lit.g, lit.b)), 1.0) : 1.0;
+  float room = shading > 1.0 ? min(4.0 * headroom(lit), 1.0) : 1.0;
   return lit + share * room * (shading * even - lit);
 }
 

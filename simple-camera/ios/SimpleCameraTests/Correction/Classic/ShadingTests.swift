@@ -11,8 +11,13 @@ struct ShadingTests {
 
   /// Share of a nose's light and shade that must be left. The user called about 0.65 faded.
   private let clearlyShaped = 0.75
-  /// Smallest change, 0...255, that counts as visible, and the drift 8-bit rounding may cause.
-  private let visibly = 4.0
+  /// The same for the narrower edge of a nostril wing, which was down to about 0.4.
+  private let clearlyEdged = 0.6
+  /// Share of a dark spot's brightness that must be left when bright skin surrounds it.
+  private let stillReadable = 0.93
+  /// Largest difference, 0...255, that doesn't show as a line, and the drift 8-bit rounding may
+  /// cause.
+  private let unnoticeable = 2.0
   private let rounding = 1.0
   private let side = 300
   private let skin = 180..<276
@@ -46,6 +51,25 @@ struct ShadingTests {
     #expect(try contrast(of: result, in: luma) > contrast(of: photo, in: luma) * clearlyShaped)
   }
 
+  /// Smoothing takes most of this away, so it needs the shading laid back.
+  @Test(arguments: [cheek, Color(0.70, 0.56, 0.50)])
+  func brightKeepsTheEdgeOfANostrilWing(on skinTone: SIMD3<Double>) async throws {
+    let photo = try waves(every: 12) { skinTone * (1 + 0.04 * $0) }
+
+    let result = try await render(photo, recipe: .bright)
+
+    #expect(try contrast(of: result, in: luma) > contrast(of: photo, in: luma) * clearlyEdged)
+  }
+
+  /// A flushed or shaded patch must not turn darker than it was because fair skin surrounds it.
+  @Test func patchesOnFairSkinGetBrighter() async throws {
+    let patch = Color(0.92, 0.66, 0.62)
+
+    let result = try await brightSpot(patch, on: Color(0.98, 0.87, 0.82))
+
+    #expect(luma(result) > luma(patch * 255) + rounding)
+  }
+
   /// Hair is much darker than skin. Were it part of what skin is compared with, a light line
   /// would run along it.
   @Test func skinBesideHairGetsNoOutline() async throws {
@@ -55,7 +79,7 @@ struct ShadingTests {
 
     let beside = try color(of: result, x: side / 2 + 2)
     let away = try color(of: result, x: skin.upperBound)
-    #expect(abs(luma(beside) - luma(away)) < visibly)
+    #expect(abs(luma(beside) - luma(away)) <= unnoticeable)
   }
 
   /// Nostrils are dark enough as they are.
@@ -65,7 +89,7 @@ struct ShadingTests {
     let onSkin = try await brightSpot(nostril, on: Self.cheek)
     let onItsOwn = try await brightSpot(nostril, on: nostril)
 
-    #expect(luma(onSkin) > luma(onItsOwn) * 0.93 - rounding)
+    #expect(luma(onSkin) > luma(onItsOwn) * stillReadable - rounding)
   }
 
   /// Highlights that all turn the same white look washed out.

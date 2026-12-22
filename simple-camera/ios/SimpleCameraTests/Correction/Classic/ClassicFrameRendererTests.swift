@@ -12,8 +12,9 @@ struct ClassicFrameRendererTests {
   @Test(arguments: [CorrectionMethod.classic, .bright])
   func liveFrameMatchesThePhotoPath(_ method: CorrectionMethod) async throws {
     let recipe = try #require(method.recipe)
-    let photo = try noisyImage(width: 48, height: 64)
-    let half = try halfMask(width: 48, height: 64)
+    // Large enough for the grid of nearby skin to be coarser than the picture.
+    let photo = try noisyImage(width: 360, height: 480)
+    let half = try halfMask(width: 360, height: 480)
     let mask = SkinMask(image: half, face: half, lips: half)
     let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe)
     let renderer = ClassicFrameRenderer()
