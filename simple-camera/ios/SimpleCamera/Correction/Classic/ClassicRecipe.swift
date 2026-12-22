@@ -11,6 +11,9 @@ nonisolated struct ClassicRecipe: Sendable {
   let detailRadius: Double
   /// Share of the fine detail laid back over smoothed skin, so pores survive.
   let textureAmount: Float
+  /// Share of the wider light and shade (nose, folds, jaw) laid back over smoothed skin. Only
+  /// its brightness, so blotches of colour stay evened out.
+  let shadingAmount: Float
   /// How much skin is brightened, colour kept: light parts more than shaded ones, fading out
   /// toward white. At most 1.
   let whiteningAmount: Float
@@ -25,15 +28,18 @@ nonisolated struct ClassicRecipe: Sendable {
   /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.
   static let standard = ClassicRecipe(
     smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
-    whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4, tone: nil)
+    shadingAmount: 0, whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4, tone: nil)
 
-  /// Airy and clear: classic's smoothing, with the skin tone stages replaced by `tone`. Tuned
-  /// against the colours measured in a photo the user picked as the goal.
+  /// Airy and clear: classic's smoothing with some shading laid back, and the skin tone stages
+  /// replaced by `tone`. Tuned against the colours and the shading of a nose measured in a photo
+  /// the user picked as the goal.
   static let bright = ClassicRecipe(
     smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
     detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
-    whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
-    tone: Tone(shadowLift: 0.8, faceLight: 0.95, coolness: 0.02, lipDepth: 0.19))
+    shadingAmount: 0.3, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
+    tone: Tone(
+      shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
+      lipDepth: 0.19))
 }
 
 extension ClassicRecipe {
@@ -44,6 +50,12 @@ extension ClassicRecipe {
     let shadowLift: Float
     /// Extra light on faces and skin, eyes and lips included, strongest on lit midtones.
     let faceLight: Float
+    /// Share of the light and shade on skin given back after the two lights above flattened it,
+    /// so a nose or a jaw keeps its shape.
+    let contour: Float
+    /// How far around a pixel the skin is that `contour` compares it with, as a fraction of the
+    /// shorter side.
+    let contourRadius: Double
     /// Blue added to the whole picture, which takes a yellow cast away. Black and white stay.
     let coolness: Float
     /// How far lips move away from gray toward their own red.

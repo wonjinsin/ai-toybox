@@ -28,7 +28,8 @@ struct ClassicCorrectorTests {
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
-      whiteningAmount: whitening, rosinessAmount: rosiness, sharpenAmount: sharpen, tone: nil)
+      shadingAmount: 0, whiteningAmount: whitening, rosinessAmount: rosiness,
+      sharpenAmount: sharpen, tone: nil)
   }
 
   /// Sharpening is the one stage meant to reach outside skin, so it is off here.
@@ -221,8 +222,8 @@ struct ClassicCorrectorTests {
     let mask = SkinMask(image: try halfMask(width: width, height: height))
     let noSmoothing = ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius, smoothingEpsilon: 1e-9,
-      detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, whiteningAmount: 0,
-      rosinessAmount: 0, sharpenAmount: 0, tone: nil)
+      detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, shadingAmount: 0,
+      whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0, tone: nil)
 
     let result = try await ClassicCorrector().render(photo, mask: mask, recipe: noSmoothing)
 

@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Metal
 
-/// Runs a recipe on the GPU: smoothing, texture, whitening and rosiness where
+/// Runs a recipe on the GPU: smoothing, shading, texture, whitening and rosiness where
 /// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere.
 nonisolated final class ClassicCorrector: Sendable {
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
@@ -47,9 +47,7 @@ nonisolated final class ClassicCorrector: Sendable {
       kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
       params: &params)
     if recipe.tone != nil {
-      try pass.run(
-        kernels.applyTone, buffers: [correctedBuffer],
-        textures: kernels.toneWeights(from: mask), params: &params)
+      try kernels.runTone(pass, on: correctedBuffer, mask: mask, drawn: maskBuffer, params: &params)
     }
 
     // The CGContext reads photoBuffer, so the result is copied back into it.
@@ -135,11 +133,14 @@ extension ClassicCorrector {
     var epsilon: Float
     var detailRadius: Int32
     var textureAmount: Float
+    var shadingAmount: Float
     var whiteningAmount: Float
     var rosinessAmount: Float
     var sharpenAmount: Float
     var shadowLift: Float
     var faceLight: Float
+    var contour: Float
+    var contourRadius: Int32
     var coolness: Float
     var lipDepth: Float
 
@@ -153,11 +154,15 @@ extension ClassicCorrector {
       detailRadius = Int32(
         ClassicCorrector.pixelRadius(recipe.detailRadius, width: width, height: height))
       textureAmount = recipe.textureAmount
+      shadingAmount = recipe.shadingAmount
       whiteningAmount = recipe.whiteningAmount
       rosinessAmount = recipe.rosinessAmount
       sharpenAmount = recipe.sharpenAmount
       shadowLift = recipe.tone?.shadowLift ?? 0
       faceLight = recipe.tone?.faceLight ?? 0
+      contour = recipe.tone?.contour ?? 0
+      contourRadius = Int32(
+        ClassicCorrector.pixelRadius(recipe.tone?.contourRadius ?? 0, width: width, height: height))
       coolness = recipe.tone?.coolness ?? 0
       lipDepth = recipe.tone?.lipDepth ?? 0
     }
@@ -170,6 +175,7 @@ extension ClassicCorrector {
     let horizontal: any MTLComputePipelineState
     let correctSkin: any MTLComputePipelineState
     let sharpenOutsideSkin: any MTLComputePipelineState
+    let averageNearbySkin: any MTLComputePipelineState
     let applyTone: any MTLComputePipelineState
     /// Live frames only: into and out of the packed RGBA layout the passes above read.
     let packFrame: any MTLComputePipelineState
@@ -182,12 +188,14 @@ extension ClassicCorrector {
         let horizontalFunction = library.makeFunction(name: "smoothHorizontal"),
         let skinFunction = library.makeFunction(name: "correctSkin"),
         let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
+        let nearbyFunction = library.makeFunction(name: "averageNearbySkin"),
         let toneFunction = library.makeFunction(name: "applyTone"),
         let packFunction = library.makeFunction(name: "packFrame"),
         let unpackFunction = library.makeFunction(name: "unpackFrame"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
         let correctSkin = try? device.makeComputePipelineState(function: skinFunction),
         let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction),
+        let averageNearbySkin = try? device.makeComputePipelineState(function: nearbyFunction),
         let applyTone = try? device.makeComputePipelineState(function: toneFunction),
         let packFrame = try? device.makeComputePipelineState(function: packFunction),
         let unpackFrame = try? device.makeComputePipelineState(function: unpackFunction)
@@ -197,15 +205,37 @@ extension ClassicCorrector {
       self.horizontal = horizontal
       self.correctSkin = correctSkin
       self.sharpenOutsideSkin = sharpenOutsideSkin
+      self.averageNearbySkin = averageNearbySkin
       self.applyTone = applyTone
       self.packFrame = packFrame
       self.unpackFrame = unpackFrame
     }
 
-    /// The face and lip weights of `mask` in the order `applyTone` binds them, at their own
-    /// size: the GPU stretches them to the picture.
-    func toneWeights(from mask: SkinMask?) throws -> [any MTLTexture] {
-      [try weightTexture(of: mask?.face), try weightTexture(of: mask?.lips)]
+    /// Encodes the passes for a recipe's tone after the skin passes wrote `corrected`. `drawn` is
+    /// the skin weight of `mask` at the picture's size; the face and lip weights stay at their
+    /// own size, since the GPU stretches them.
+    func runTone(
+      _ pass: PassEncoder, on corrected: any MTLBuffer, mask: SkinMask?, drawn: any MTLBuffer,
+      params: inout ClassicParams
+    ) throws {
+      // Cells a third of the radius apart are close enough to blend without steps.
+      let cell = max(1, Int(params.contourRadius) / 3)
+      let grid = PassEncoder(
+        commandBuffer: pass.commandBuffer, width: (pass.width + cell - 1) / cell,
+        height: (pass.height + cell - 1) / cell)
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .rg16Float, width: grid.width, height: grid.height, mipmapped: false)
+      descriptor.usage = [.shaderRead, .shaderWrite]
+      descriptor.storageMode = .private
+      guard let nearby = device.makeTexture(descriptor: descriptor) else {
+        throw AppError(.renderFailed)
+      }
+      try grid.run(
+        averageNearbySkin, buffers: [corrected, drawn], textures: [nearby], params: &params)
+      try pass.run(
+        applyTone, buffers: [corrected, drawn],
+        textures: [weightTexture(of: mask?.face), weightTexture(of: mask?.lips), nearby],
+        params: &params)
     }
 
     /// One byte per pixel of a gray image; a single 0 without one.

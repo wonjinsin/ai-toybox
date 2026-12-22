@@ -9,16 +9,24 @@ struct ClassicParams {
   float epsilon;
   int detailRadius;
   float textureAmount;
+  float shadingAmount;
   float whiteningAmount;
   float rosinessAmount;
   float sharpenAmount;
   float shadowLift;
   float faceLight;
+  float contour;
+  int contourRadius;
   float coolness;
   float lipDepth;
 };
 
 constant float3 kLumaWeights = float3(0.299, 0.587, 0.114);
+// The mean of nearby skin comes from this many samples on each side of a pixel, both ways.
+constant int kContourSamples = 6;
+// Most that a pixel may differ from nearby skin and still get all of its shade back, as a share
+// of that brightness. Without it nostrils turn black.
+constant float kContourLimit = 0.2;
 
 // Plain box mean over `detailRadius` around a pixel, clamped at the photo edge. The gap
 // between a pixel and this mean is the fine detail (pores, grain) that wider smoothing removes.
@@ -56,6 +64,13 @@ static float3 addTexture(float3 smoothed, float3 rgb, float3 fine, float removed
   return smoothed + amount * removed * (rgb - fine);
 }
 
+// Lays a share of the light and shade wider than the fine detail back, again in proportion to
+// what smoothing took away. The same light goes to every channel, so the shape of a nose returns
+// and a red blotch does not.
+static float3 addShading(float3 smoothed, float3 mean, float3 fine, float removed, float amount) {
+  return smoothed + amount * removed * dot(fine - mean, kLumaWeights);
+}
+
 // Brightens skin, light parts more than shaded ones, so a face does not look flat. Toward white
 // the effect fades out, so highlights stay apart instead of clipping, at the cost of some shading
 // on very bright skin. All channels grow by one factor: lifting each on its own pulls them
@@ -87,6 +102,24 @@ static float3 liftShadows(float3 rgb, float amount) {
 static float3 lightFace(float3 rgb, float amount) {
   float luma = dot(rgb, kLumaWeights);
   return rgb + amount * luma * luma * (1.0 - max3(rgb.r, rgb.g, rgb.b));
+}
+
+// Lights a pixel like the two stages above. They give a light pixel less than a dark one, which
+// flattens a nose, so on skin this lights the brightness of the skin around the pixel instead and
+// lays the pixel's own light or shade over that. `share` is how much of this to take. `nearby` is
+// what `averageNearbySkin` wrote.
+static float3 addLight(float3 rgb, float face, float2 nearby, float share,
+                       constant ClassicParams &params) {
+  float3 lit = lightFace(liftShadows(rgb, params.shadowLift), params.faceLight * face);
+  if (share == 0 || nearby.g == 0) {
+    return lit;
+  }
+  float shading = dot(rgb, kLumaWeights) / max(nearby.r / nearby.g, 0.05);
+  shading = clamp(shading, 1.0 - kContourLimit, 1.0 + kContourLimit);
+  float3 even = lightFace(liftShadows(rgb / shading, params.shadowLift), params.faceLight * face);
+  // Fading the lighter side out toward white keeps highlights from clipping.
+  float room = shading > 1.0 ? min(4.0 * (1.0 - max3(lit.r, lit.g, lit.b)), 1.0) : 1.0;
+  return lit + share * room * (shading * even - lit);
 }
 
 // Moves green and blue further below red, so lips gain their own colour and not a painted one.
@@ -127,8 +160,8 @@ kernel void smoothHorizontal(device const uchar4 *photo [[buffer(0)]],
   rowMeans[gid.y * params.width + gid.x] = sum / float(hi - lo + 1);
 }
 
-// Pass 2: vertical box means, then the skin stages in order (mean-variance smoothing, texture,
-// whitening, rosiness), blended in by the skin mask. Flat areas (low variance) move
+// Pass 2: vertical box means, then the skin stages in order (mean-variance smoothing, shading,
+// texture, whitening, rosiness), blended in by the skin mask. Flat areas (low variance) move
 // toward the local mean; edges (high variance) stay. Writes to `corrected` so neighbours read
 // unchanged.
 kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
@@ -158,8 +191,9 @@ kernel void correctSkin(device const uchar4 *photo [[buffer(0)]],
   uchar4 source = photo[index];
   float3 rgb = float3(source.rgb) / 255.0;
   float3 smoothed = smooth(rgb, mean.rgb, keep);
-  float3 textured =
-      addTexture(smoothed, rgb, fineMean(photo, gid, params), 1.0 - keep, params.textureAmount);
+  float3 fine = fineMean(photo, gid, params);
+  float3 shaded = addShading(smoothed, mean.rgb, fine, 1.0 - keep, params.shadingAmount);
+  float3 textured = addTexture(shaded, rgb, fine, 1.0 - keep, params.textureAmount);
   float3 skin = addRosiness(whiten(textured, params.whiteningAmount), params.rosinessAmount);
   corrected[index] = premultipliedPixel(mix(rgb, skin, float(weight) / 255.0), source.a);
 }
@@ -185,13 +219,45 @@ kernel void sharpenOutsideSkin(device const uchar4 *photo [[buffer(0)]],
   corrected[index] = premultipliedPixel(sharpened, source.a);
 }
 
-// Pass 4, only for recipes with a tone: light and colour for the whole picture, with extra
+// Pass 4, only for recipes with a tone: how bright the skin around each cell of a coarse grid
+// over the picture is. Red is luma times skin weight and green the weight alone. Dividing them
+// only after the sampler blended cells keeps hair and background out of the mean.
+kernel void averageNearbySkin(device const uchar4 *corrected [[buffer(0)]],
+                              device const uchar *mask [[buffer(1)]],
+                              constant ClassicParams &params [[buffer(2)]],
+                              texture2d<float, access::write> nearby [[texture(0)]],
+                              uint2 gid [[thread_position_in_grid]]) {
+  float2 cells = float2(nearby.get_width(), nearby.get_height());
+  if (gid.x >= uint(cells.x) || gid.y >= uint(cells.y)) {
+    return;
+  }
+  float2 center = (float2(gid) + 0.5) / cells * float2(params.width, params.height);
+  float spacing = float(params.contourRadius) / float(kContourSamples);
+  float2 sum = 0;
+  for (int dy = -kContourSamples; dy <= kContourSamples; ++dy) {
+    for (int dx = -kContourSamples; dx <= kContourSamples; ++dx) {
+      int2 at = int2(floor(center + float2(dx, dy) * spacing));
+      if (at.x < 0 || at.y < 0 || at.x >= int(params.width) || at.y >= int(params.height)) {
+        continue;
+      }
+      uint index = uint(at.y) * params.width + uint(at.x);
+      float weight = float(mask[index]) / 255.0;
+      sum += weight * float2(dot(float3(corrected[index].rgb) / 255.0, kLumaWeights), 1.0);
+    }
+  }
+  float side = float(2 * kContourSamples + 1);
+  nearby.write(float4(sum / (side * side), 0.0, 1.0), gid);
+}
+
+// Pass 5, only for recipes with a tone: light and colour for the whole picture, with extra
 // light on the face and more colour on the lips. Works in place, since no pixel looks at its
-// neighbours. The weights are small textures the sampler stretches over the picture.
+// neighbours. The textures are small and the sampler stretches them over the picture.
 kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
-                      constant ClassicParams &params [[buffer(1)]],
+                      device const uchar *mask [[buffer(1)]],
+                      constant ClassicParams &params [[buffer(2)]],
                       texture2d<float, access::sample> face [[texture(0)]],
                       texture2d<float, access::sample> lips [[texture(1)]],
+                      texture2d<float, access::sample> nearby [[texture(2)]],
                       uint2 gid [[thread_position_in_grid]]) {
   if (gid.x >= params.width || gid.y >= params.height) {
     return;
@@ -200,8 +266,9 @@ kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
   float2 place = (float2(gid) + 0.5) / float2(params.width, params.height);
   uint index = gid.y * params.width + gid.x;
   uchar4 source = corrected[index];
-  float3 rgb = liftShadows(float3(source.rgb) / 255.0, params.shadowLift);
-  rgb = lightFace(rgb, params.faceLight * face.sample(stretched, place).r);
+  float share = params.contour * float(mask[index]) / 255.0;
+  float3 rgb = addLight(float3(source.rgb) / 255.0, face.sample(stretched, place).r,
+                        nearby.sample(stretched, place).rg, share, params);
   rgb = deepenLips(rgb, params.lipDepth * lips.sample(stretched, place).r);
   corrected[index] = premultipliedPixel(coolDown(rgb, params.coolness), source.a);
 }

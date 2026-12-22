@@ -61,9 +61,8 @@ nonisolated final class ClassicFrameRenderer {
       kernels.sharpenOutsideSkin, buffers: [buffers.photo, buffers.mask, buffers.corrected],
       params: &params)
     if recipe.tone != nil {
-      try pass.run(
-        kernels.applyTone, buffers: [buffers.corrected],
-        textures: kernels.toneWeights(from: mask), params: &params)
+      try kernels.runTone(
+        pass, on: buffers.corrected, mask: mask, drawn: buffers.mask, params: &params)
     }
     try pass.run(
       kernels.unpackFrame, buffers: [buffers.corrected], textures: [targetTexture],

@@ -48,6 +48,29 @@ nonisolated func noisyImage(width: Int, height: Int) throws -> CGImage {
     pixels[index * 4 + 1] = value
     pixels[index * 4 + 2] = value
   }
+  return try rgbaImage(pixels, width: width, height: height)
+}
+
+/// An sRGB image that gets each pixel's colour, 0...1 per channel, from `color(x, y)`, with row
+/// 0 at the top.
+nonisolated func patternImage(
+  width: Int, height: Int, color: (Int, Int) -> SIMD3<Double>
+) throws -> CGImage {
+  var pixels = [UInt8](repeating: 255, count: width * height * 4)
+  for y in 0..<height {
+    for x in 0..<width {
+      let pixel = color(x, y)
+      for channel in 0..<3 {
+        pixels[(y * width + x) * 4 + channel] = UInt8((pixel[channel] * 255).rounded())
+      }
+    }
+  }
+  return try rgbaImage(pixels, width: width, height: height)
+}
+
+/// An sRGB image of RGBA8 bytes, row 0 at the top.
+nonisolated private func rgbaImage(_ pixels: [UInt8], width: Int, height: Int) throws -> CGImage {
+  var pixels = pixels
   // The context must not outlive the pointer it draws from.
   return try pixels.withUnsafeMutableBytes { bytes in
     let context = try #require(

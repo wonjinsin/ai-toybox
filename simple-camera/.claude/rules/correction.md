@@ -104,8 +104,8 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
 | 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
 | classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| bright 값(classic의 스무딩·질감 + 톤 네 값) | `Classic/ClassicRecipe.swift`의 `bright` |
-| 스무딩·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips` 안) | `Classic/`의 Metal 셰이더 |
+| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 여섯 값) | `Classic/ClassicRecipe.swift`의 `bright` |
+| 스무딩·음영·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 윤곽은 마스크 안) | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
@@ -127,15 +127,27 @@ nonisolated final class CorrectionPipeline: Sendable {
 - `tone`이 있는 레시피만 마지막에 `applyTone`을 돈다. 순서는 그림자 올리기, 얼굴 빛, 입술, 노란 기 빼기다. classic은
   `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheFaceAndLipAreas`).
 - 그림자 올리기는 세 채널에 같은 비율을 곱하고, 얼굴 빛은 세 채널에 같은 값을 더한다. 목표 사진에서 배경과 옷은 색
-  비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가 낮고 음영이
-  옅다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
+  비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가 낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
 - 두 단계 모두 가장 밝은 채널이 흰색에 가까울수록 0으로 줄어 하이라이트와 진한 색이 뭉치지 않는다. 이 보장은 값이 1
   이하일 때만 맞다(`highlightsOnFairSkinStayApart`, `vividColorsOfTheWholePictureStayApart`).
 - 얼굴 빛은 눈, 눈썹, 입술까지 덮는 `face` 지도로 준다. 스무딩 마스크로 주면 눈가에 어두운 테두리가 남는다.
+- 윤곽(2026-12-22): 사용자가 색은 "괜찮은데" 콧대가 "희미해진 느낌"이라고 했다. 원인은 둘이라 두 곳에서 되돌린다.
+  - 스무딩이 콧대 옆 경계를 편다. `shadingAmount`는 고운 결보다 넓은 음영을 밝기로만 되돌린다. 색까지 되돌리거나
+    스무딩 반경을 줄이면 볼의 붉은 얼룩이 살아난다(`shadingLeavesBlotchesOfColorEvenedOut`).
+  - 두 빛은 밝은 픽셀을 덜 올려서 음영을 누른다. 피부가 밝을수록 심하다. `contour`는 빛의 양을 주변 피부 밝기로
+    정하고 그 위에 픽셀의 음영을 다시 얹는다. 음영을 고정 비율로 키우면 밝은 피부에는 모자라고 어두운 피부에는
+    지나치다(`brightKeepsTheShapeOfANose`).
+- 주변 피부 밝기는 `averageNearbySkin`이 성긴 격자 텍스처에 구한다. 픽셀마다 넓게 훑으면 실시간 프레임에 너무 비싸다.
+  스무딩 마스크로 무게를 줘서 머리카락 옆에 밝은 선이 생기지 않는다(`skinBesideHairGetsNoOutline`). 주변과의 차이는
+  20%까지만 보고(콧구멍, `darkSpotsOnSkinStayReadable`), 밝은 쪽은 흰색에 가까우면 줄인다
+  (`highlightsOnANoseStayApart`).
 - `face`, `lips` 지도는 작은 텍스처로 넘기고 GPU가 늘린다. 스무딩 마스크처럼 CPU에서 사진 크기로 그리지 않는다.
 - 값은 사용자가 준 실내 셀카 한 쌍(classic 결과와 목표 사진)의 부위별 평균색에 맞췄다. classic 결과에서 미백과 혈색을
   거꾸로 풀어 원본을 추정하고, 앱의 실제 bright 결과가 피부, 입술, 배경에서 목표와 채널마다 6(0~255) 안에 드는 것을
   봤다. 머리카락은 목표보다 8~12 밝다. 두 사진은 잇달아 찍은 다른 컷이라 픽셀 단위로는 비교하지 못했다.
+- 윤곽 값은 같은 사진에서 classic의 스무딩까지 거꾸로 푼 원본으로 맞췄다. 스무딩을 풀지 않고 비교하면 두 번 뭉개진
+  결과를 보게 된다(2026-12-21에 그렇게 비교했다). 푸는 방법은 원본이 있는 CC0 인물 사진에서 결의 세기가 원본의
+  98~107%로 돌아오는 것으로 확인했다.
 - 그 사진과 결과물은 저장소에 없고, 넣지 않는다(사용자 지시).
 
 ## MediaPipe와 Metal 구현
