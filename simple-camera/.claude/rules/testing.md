@@ -13,7 +13,7 @@ paths:
 | `CorrectionPipeline` 분기 | `SkinMaskProvider` 대역 | 시뮬레이터 |
 | Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
 | `bright`의 톤 단계(전체, 얼굴, 입술) | 단색 사진 + 미리 만든 지도, `BrightToneTests` | 시뮬레이터 |
-| 얼굴 윤곽(콧대 음영, 색 얼룩, 머리카락 옆, 콧구멍, 하이라이트) | 부드러운 줄무늬나 점을 그린 피부색 사진, `ShadingTests` | 시뮬레이터 |
+| 얼굴 윤곽(콧대 음영, 콧방울 경계, 색 얼룩, 아주 밝은 피부의 자국, 머리카락 옆, 콧구멍, 하이라이트) | 부드러운 줄무늬나 점을 그린 피부색 사진, `ShadingTests` | 시뮬레이터 |
 | MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·입술·배경 값) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호·입술 랜드마크 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
 | 실시간 보정(프레임과 마스크 짝, 답이 없을 때 마스크 없는 프레임, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |

@@ -51,7 +51,7 @@ struct ShadingTests {
     #expect(try contrast(of: result, in: luma) > contrast(of: photo, in: luma) * clearlyShaped)
   }
 
-  /// Smoothing takes most of this away, so it needs the shading laid back.
+  /// Smoothing takes almost half of this away, so it needs the shading laid back.
   @Test(arguments: [cheek, Color(0.70, 0.56, 0.50)])
   func brightKeepsTheEdgeOfANostrilWing(on skinTone: SIMD3<Double>) async throws {
     let photo = try waves(every: 12) { skinTone * (1 + 0.04 * $0) }
