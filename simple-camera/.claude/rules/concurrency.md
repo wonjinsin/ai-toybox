@@ -127,24 +127,23 @@ paths:
   없앤 뒤의 프레임 수와 메모리는 재지 않았다.
 - 위 값은 bright를 넣기 전이다(2026-12-21). 그 뒤로 모든 방식이 마스크마다 얼굴·입술 지도 두 장을 더 만들고, bright는
   프레임마다 텍스처 세 장과 패스 두 개(주변 피부 밝기, 톤)가 더 있다.
-- bright 측정(2026-12-22, 같은 iPhone 13, Release, bright를 먼저, 바로 이어 classic을 약 13초씩.
-  조명과 기기 온도는 기록하지 않았다):
+- bright 측정(2026-12-23, 같은 iPhone 13, Release, USB 연결, 앱을 켜고 5초 뒤부터 약 13초씩. 얼굴이 잡힌 프레임만
+  셌고, 이전은 bright를 넣기 전 `a7f76db`다. 시간은 중앙값):
 
-  | 구간(중앙값·상위 10%) | bright | classic |
-  |---|---|---|
-  | `shown frame` | 16.6/s | 14.6/s |
-  | `live mask` | 65ms·78ms | 69ms·98ms |
-  | `render frame` | 45ms·52ms | 46ms·63ms |
-  | `build live mask` | 8.5ms·12ms | 8.6ms·13ms |
-  | `dropped frame` | 66개 | 68개 |
+  | 온도 상태 | 버전, 방식 | `shown frame` | `live mask` | `build live mask` | `render frame` |
+  |---|---|---|---|---|---|
+  | Fair | 이전 classic | 26.7/s | 41ms | 3.0ms | 22ms |
+  | Fair에서 시작, 1초 뒤 Serious | 지금 classic | 26.8/s | 43ms | 4.6ms | 24ms |
+  | Fair | 지금 bright | 26.3/s | 41ms | 3.4ms | 21ms |
+  | Serious | 이전 classic(세 번) | 15.5~21.0/s | 57~71ms | 5.2~6.9ms | 32~42ms |
+  | Serious | 지금 classic(세 번) | 15.4~22.5/s | 47~70ms | 5.8~9.2ms | 31~45ms |
 
-  둘 다 2026-12-20보다 느린데 이유는 확인하지 못했다. 순서를 바꿔 재지 않았으므로 이 표로 두 방식의 빠르기를
-  비교할 수 없다. 시뮬레이터(Debug, Mac의 GPU, 1080×1440 그림)에서는 그리기가 느려지지 않았다. 한 프레임이 bright를
-  넣기 전 classic 11.8~13.2ms, 지금 classic 11.8~12.1ms, bright 11.4ms다(중앙값, 세 번씩). iPhone에서도 그런지는
-  모른다. 카메라와 기록을 오래 켠 뒤라 기기가 뜨거웠을 수 있다(추정). `build live mask`에는
-  늘어난 지도 두 장이 들어 있고, 그 몫은 따로 재지 않았다. 다시 잴 때는 기기를 식히고
-  `Thermal State`를 함께 기록하며, bright를 넣기 전 버전(`a7f76db`)과 번갈아 잰다.
-- 기록은 `xctrace record --instrument 'Points of Interest' --attach SimpleCamera`로 한다. 12초 기록이 26초에 끝났다.
+  bright 때문에 느려지지는 않는다. 느리게 하는 것은 열이다. 카메라를 1분쯤 쓰면 `Serious`가 되고, 그 뒤로는 어느
+  버전이든 초당 15~22장이다. 2026-12-22에 잰 bright 16.6/s, classic 14.6/s도 오래 켠 뒤의 값이다. 2026-12-20의
+  28.2/s는 앱을 켠 직후 값이라 오래 쓸 때의 속도가 아니다. 뜨거운 bright는 얼굴이 잡힌 프레임이 적어(41개 이하) 표에
+  넣지 않았다. 늘어난 지도 두 장은 식었을 때 약 1ms다. 속도를 비교할 때는 `Thermal State`를 함께 기록하고, 6분쯤
+  식힌 뒤 순서를 바꿔 잰다.
+- 기록은 `xctrace record --instrument 'Points of Interest' --instrument 'Thermal State' --attach SimpleCamera`로 한다. 12초 기록이 26초에 끝났다.
   `Time Profiler`를 `--all-processes`로 함께 켜면 6분이 지나도 저장이 끝나지 않았다.
 - 모자란 프레임은 카메라가 덜 보낸 것으로 보인다(추정). 마스크를 물은 441프레임이 거의 다 화면에 나왔고, 프레임 도착은
   약 34.7ms 주기(약 28.9fps)에 맞는다. 50ms 넘게 벌어진 19곳 중 두 프레임이 기다리던 때는 3곳이다. `maxWaiting`으로
