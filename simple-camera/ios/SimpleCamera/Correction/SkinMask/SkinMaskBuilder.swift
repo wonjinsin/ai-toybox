@@ -3,20 +3,21 @@ import CoreGraphics
 import MediaPipeTasksVision
 
 /// Turns one picture's MediaPipe results into a `SkinMask`: the multiclass segmenter says
-/// which pixels are skin, face landmarks say where the eyes, brows and lips are. Shared by the
-/// photo provider and the live one, so the preview masks skin the way a saved photo does.
+/// which pixels are skin, face landmarks say where the eyes, brows, lips and nose are. Shared by
+/// the photo provider and the live one, so the preview masks skin the way a saved photo does.
 nonisolated enum SkinMaskBuilder {
   /// Blur radius that softens the mask edge, as a fraction of the longest side.
   private static let featherRadius = 0.006
-  /// How far past their landmark outline eyes, brows and lips are kept out, as a fraction
+  /// How far past their landmark outline smoothing leaves out eyes, brows and lips, as a fraction
   /// of the analysis image's longest side. Wider than the blur by about two pixels, so the
   /// softened edge has fallen to zero by the time it reaches the outline.
   private static let featureMargin = featherRadius + 0.002
   /// Skin confidence at or below this counts as none. The segmenter leaves a few percent
   /// everywhere, and a weight above zero would let the corrector touch the background.
   private static let confidenceFloor: Float = 0.1
-  /// How far the light on a face fades toward eyes, brows and hair, and the sizes of the nose
-  /// highlight, all as fractions of the face's longer side.
+  /// How far past their outline eyes and brows get no light, how slowly the light fades toward
+  /// them, and the sizes of the nose highlight, all as fractions of the face's longer side.
+  private static let lightMargin = 0.022
   private static let lightFadeRadius = 0.13
   private static let noseBridgeWidth = 0.033
   private static let noseTipRadius = 0.028
@@ -31,31 +32,41 @@ nonisolated enum SkinMaskBuilder {
     faces: [[NormalizedLandmark]], segmentation: ImageSegmenterResult, width: Int, height: Int
   ) throws -> SkinMask? {
     guard !faces.isEmpty else { return nil }
+    let pictureSide = Double(max(width, height))
+    let faceSides = faces.map { longerSide(of: $0, width: width, height: height) }
     guard
       let skin = skinWeights(from: segmentation, width: width, height: height),
-      let smoothed = cutout(
-        SkinRegion.excludedFeatures, faces: faces, width: width, height: height),
-      let lit = cutout(SkinRegion.eyesAndBrows, faces: faces, width: width, height: height),
+      let withoutFeatures = cutout(
+        SkinRegion.excludedFeatures, margins: faces.map { _ in featureMargin * pictureSide },
+        faces: faces, width: width, height: height),
+      let withoutEyes = cutout(
+        SkinRegion.eyesAndBrows, margins: faceSides.map { lightMargin * $0 },
+        faces: faces, width: width, height: height),
       let lips = lipWeights(faces: faces, width: width, height: height),
       let nose = noseWeights(faces: faces, width: width, height: height)
     else {
       throw AppError(.renderFailed)
     }
-    let feather = featherRadius * Double(max(width, height))
+    let feather = featherRadius * pictureSide
     // One blur serves every face in the picture, so the largest one sets it.
-    let faceSide = faces.map { longerSide(of: $0, width: width, height: height) }.max() ?? 0
+    let largestFace = faceSides.max() ?? 0
     guard
-      let mask = featheredImage(
-        product(skin, smoothed), radius: feather, width: width, height: height),
-      let faceImage = featheredImage(
-        product(skin, lit), radius: lightFadeRadius * faceSide, width: width, height: height),
-      let lipsImage = featheredImage(lips, radius: feather, width: width, height: height),
-      let noseImage = featheredImage(
-        nose, radius: noseFeatherRadius * faceSide, width: width, height: height)
+      let smoothing = feathered(
+        product(skin, withoutFeatures), radius: feather, width: width, height: height),
+      let light = feathered(
+        withoutEyes, radius: lightFadeRadius * largestFace, width: width, height: height),
+      let softLips = feathered(lips, radius: feather, width: width, height: height),
+      let highlight = feathered(
+        nose, radius: noseFeatherRadius * largestFace, width: width, height: height),
+      let image = grayImage(smoothing, width: width, height: height),
+      // Kept on skin after the blur, or a glow would spill onto what is behind the face.
+      let faceImage = grayImage(product(skin, light), width: width, height: height),
+      let lipsImage = grayImage(softLips, width: width, height: height),
+      let noseImage = grayImage(product(skin, highlight), width: width, height: height)
     else {
       throw AppError(.renderFailed)
     }
-    return SkinMask(image: mask, face: faceImage, lips: lipsImage, nose: noseImage)
+    return SkinMask(image: image, face: faceImage, lips: lipsImage, nose: noseImage)
   }
 
   private static func product(_ weights: [UInt8], _ others: [UInt8]) -> [UInt8] {
@@ -89,18 +100,19 @@ nonisolated enum SkinMaskBuilder {
     }
   }
 
-  /// 255 everywhere except over these features of each face, which are 0. `nil` when Core
-  /// Graphics cannot make the bitmap.
+  /// 255 everywhere except over these features of each face, which are 0 up to that face's margin
+  /// past their outline, in pixels. `nil` when Core Graphics cannot make the bitmap.
   private static func cutout(
-    _ features: [[Connection]], faces: [[NormalizedLandmark]], width: Int, height: Int
+    _ features: [[Connection]], margins: [Double], faces: [[NormalizedLandmark]], width: Int,
+    height: Int
   ) -> [UInt8]? {
     drawnWeights(on: 255, width: width, height: height) { context in
       context.setFillColor(gray: 0, alpha: 1)
       context.setStrokeColor(gray: 0, alpha: 1)
-      // A stroke straddles the outline, so half its width grows the cut-out.
-      context.setLineWidth(2 * Self.featureMargin * Double(max(width, height)))
       context.setLineJoin(.round)
-      for face in faces {
+      for (face, margin) in zip(faces, margins) {
+        // A stroke straddles the outline, so half its width grows the cut-out.
+        context.setLineWidth(2 * margin)
         for feature in features {
           let indices = Set(feature.flatMap { [$0.start, $0.end] })
           let outline = convexHull(points(Array(indices), of: face, width: width, height: height))
@@ -183,11 +195,11 @@ nonisolated enum SkinMaskBuilder {
     }
   }
 
-  /// Softens the edges with a tent blur `radius` pixels wide on each side and wraps the weights
-  /// as a gray image. `nil` when the blur or the image cannot be made.
-  private static func featheredImage(
+  /// Softens the edges with a tent blur `radius` pixels wide on each side. `nil` when the blur
+  /// fails.
+  private static func feathered(
     _ weights: [UInt8], radius: Double, width: Int, height: Int
-  ) -> CGImage? {
+  ) -> [UInt8]? {
     let radius = max(1, Int(radius.rounded()))
     var source = weights
     var feathered = [UInt8](repeating: 0, count: width * height)
@@ -204,8 +216,7 @@ nonisolated enum SkinMaskBuilder {
           UInt32(2 * radius + 1), 0, vImage_Flags(kvImageEdgeExtend))
       }
     }
-    guard status == kvImageNoError else { return nil }
-    return grayImage(feathered, width: width, height: height)
+    return status == kvImageNoError ? feathered : nil
   }
 
   /// `nil` when Core Graphics cannot make the image.

@@ -144,6 +144,12 @@ static float3 coolDown(float3 rgb, float amount) {
   return rgb + float3(0.0, 0.0, amount * min(10.0 * luma * (1.0 - luma), 1.0));
 }
 
+// Moves a nose toward white, like shine on skin. Shine adds about the same light to any skin;
+// without the luma, dark skin would get more and the tip would look like chalk.
+static float3 addShine(float3 rgb, float amount) {
+  return mix(rgb, 1.0, amount * dot(rgb, kLumaWeights));
+}
+
 // Back to 8 bits. Premultiplied pixels must not exceed their alpha.
 static uchar4 premultipliedPixel(float3 rgb, uchar alpha) {
   rgb = clamp(rgb, 0.0, float(alpha) / 255.0);
@@ -260,9 +266,9 @@ kernel void averageNearbySkin(device const uchar4 *corrected [[buffer(0)]],
 }
 
 // Pass 5, only for recipes with a tone: light and colour for the whole picture, with extra
-// light on the face, more colour on the lips and a highlight on the nose, which moves toward
-// white like shine on skin. Works in place, since no pixel looks at its neighbours. The textures
-// are small and the sampler stretches them over the picture.
+// light on the face, more colour on the lips and a highlight on the nose. Works in place, since
+// no pixel looks at its neighbours. The textures are small and the sampler stretches them over
+// the picture.
 kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
                       device const uchar *mask [[buffer(1)]],
                       constant ClassicParams &params [[buffer(2)]],
@@ -283,7 +289,7 @@ kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
                         nearby.sample(stretched, place).rg, share, params);
   rgb = deepenLips(rgb, params.lipDepth * lips.sample(stretched, place).r);
   rgb = coolDown(rgb, params.coolness);
-  rgb = mix(rgb, 1.0, params.noseLight * nose.sample(stretched, place).r);
+  rgb = addShine(rgb, params.noseLight * nose.sample(stretched, place).r);
   corrected[index] = premultipliedPixel(rgb, source.a);
 }
 

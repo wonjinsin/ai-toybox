@@ -21,7 +21,7 @@ struct BrightToneTests {
 
     static let background = Areas()
     static let skin = Areas(skin: true, face: true)
-    static let eyes = Areas(face: true)
+    static let faceWithoutSmoothing = Areas(face: true)
     static let lips = Areas(face: true, lips: true)
     static let nose = Areas(skin: true, face: true, nose: true)
   }
@@ -87,7 +87,7 @@ struct BrightToneTests {
   /// Smoothing ends sharply around the eyes, and light that did too would leave dark rings there.
   @Test func faceLightFollowsItsOwnWeightAndNotTheSmoothing() async throws {
     let cheek = try await brighten(Self.cheek, as: .skin).after
-    let eyelid = try await brighten(Self.cheek, as: .eyes).after
+    let eyelid = try await brighten(Self.cheek, as: .faceWithoutSmoothing).after
 
     #expect(abs(eyelid.luma - cheek.luma) <= rounding)
   }
@@ -101,10 +101,27 @@ struct BrightToneTests {
     #expect(nose.red - nose.blue < skin.red - skin.blue - visibly)
   }
 
-  @Test func noseHighlightOnFairSkinDoesNotClip() async throws {
+  @Test func noseHighlightOnFairSkinShowsWithoutClipping() async throws {
+    let skin = try await brighten((0.96, 0.82, 0.75), as: .skin).after
     let nose = try await brighten((0.96, 0.82, 0.75), as: .nose).after
 
+    #expect(nose.luma > skin.luma + visibly)
     #expect(nose.red < 255)
+  }
+
+  /// Shine adds about the same light to any skin. More than that on dark skin looks like chalk.
+  @Test func noseHighlightAddsNoMoreLightToDarkSkin() async throws {
+    let dark = (0.35, 0.22, 0.16)
+    func highlight(on color: (Double, Double, Double)) async throws -> Double {
+      try await brighten(color, as: .nose).after.luma
+        - brighten(color, as: .skin).after.luma
+    }
+
+    let onDark = try await highlight(on: dark)
+    let onCheek = try await highlight(on: Self.cheek)
+
+    #expect(onDark > visibly)
+    #expect(onDark <= onCheek + visibly)
   }
 
   @Test func brighterSkinKeepsItsRedness() async throws {
@@ -114,7 +131,7 @@ struct BrightToneTests {
   }
 
   @Test func lipsTurnRedderThanTheFaceAroundThem() async throws {
-    let asSkin = try await brighten(Self.lip, as: .eyes).after
+    let asSkin = try await brighten(Self.lip, as: .faceWithoutSmoothing).after
     let asLips = try await brighten(Self.lip, as: .lips).after
 
     #expect(asLips.red - asLips.green > asSkin.red - asSkin.green + visibly)

@@ -61,8 +61,9 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
 /// It may be smaller than the photo; the corrector stretches it to the photo's size.
 nonisolated struct SkinMask: Sendable {
   let image: CGImage
-  /// Weight of the extra light on faces and skin, lips included. It fades out slowly toward eyes,
-  /// brows and hair, so they keep their depth without dark rings. `nil` means no extra light.
+  /// Weight of the extra light on faces and skin, lips included. It fades slowly toward eyes and
+  /// brows, so they keep their depth without dark rings, and ends where skin ends. `nil` means no
+  /// extra light.
   var face: CGImage?
   /// Weight of the lips, without the opening between them. `nil` means no lip colour.
   var lips: CGImage?
@@ -134,15 +135,22 @@ nonisolated final class CorrectionPipeline: Sendable {
   낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
 - 두 단계 모두 가장 밝은 채널이 흰색에 가까울수록 0으로 줄어 하이라이트와 진한 색이 뭉치지 않는다. 이 보장은 값이 1
   이하일 때만 맞다(`highlightsOnFairSkinStayApart`, `vividColorsOfTheWholePictureStayApart`).
-- 얼굴 빛은 `face` 지도로 준다. 피부에서 눈과 눈썹을 빼고 넓게 흐린 것이라(얼굴 긴 변의 0.13배) 눈, 눈썹, 머리카락에
-  가까울수록 옅다(2026-12-23). 전에는 얼굴 전체에 고르게 줬는데 눈썹이 목표보다 19, 눈두덩이 15, 이마가 10 밝았고
-  지금은 1, −3, 5다. 목표가 준 빛을 거꾸로 풀어 보니 볼과 턱은 우리와 같고 이마는 0.6배, 눈썹과 눈은 0.3배쯤이었다.
-  스무딩 마스크로 주면 경계가 급해서 눈가에 어두운 테두리가 남는다(`portraitFaceLightFadesWithoutAStep`,
-  `faceLightFollowsItsOwnWeightAndNotTheSmoothing`). 흐림의 넓이는 사진에서 가장 큰 얼굴에 맞추므로, 함께 찍힌 훨씬
-  작은 얼굴은 빛을 덜 받는다.
+- 얼굴 빛은 `face` 지도로 준다. 눈과 눈썹을 뺀 지도를 넓게 흐리고(얼굴 긴 변의 0.13배) 그다음 피부를 곱한다. 그래서
+  눈과 눈썹에 가까울수록 옅고 피부 밖으로는 나가지 않는다(2026-12-23). 전에는 얼굴 전체에 고르게 줬는데 눈썹이 목표보다
+  19, 눈두덩이 15, 이마가 10 밝았고 지금은 3, −3, 6이다. 목표가 준 빛을 거꾸로 풀어 보니 볼과 턱은 우리와 같고 이마는 0.6배, 눈썹과 눈은 0.3배쯤이었다.
+  스무딩 마스크로 주면 경계가 급해서 눈가에 어두운 테두리가 남는다(`portraitFaceLightFadesSlowlyFromAnEyeToTheCheek`,
+  `faceLightFollowsItsOwnWeightAndNotTheSmoothing`).
+  - 피부를 곱한 뒤에 흐리면 안 된다. 얼굴 옆 배경과 머리카락까지 밝아져 후광이 생기고, 턱처럼 피부가 끝나는 곳은
+    어두워진다(`portraitFaceLightStaysOnSkin`).
+  - 목표는 머리카락 가까이에서도 빛이 옅다. 머리카락을 눈처럼 빼면 얼굴 전체 차이가 5.3에서 5.1로 줄지만 눈에 띄지
+    않아서, 프레임마다 분할 지도를 한 장 더 읽지 않기로 했다.
+  - 빼는 여백은 얼굴 크기에 맞춘다. 분석 그림 크기에 맞추면 작은 얼굴에서 여백이 볼까지 닿아 어두운 띠가 생긴다
+    (`skinUnderTheEyesOfASmallFaceIsLitLikeThatOfALargeOne`). 흐림은 사진에서 가장 큰 얼굴에 맞추므로, 함께 찍힌 훨씬
+    작은 얼굴은 눈가가 덜 옅고 코 하이라이트가 약하다.
 - 콧대 하이라이트(2026-12-23): 사용자가 목표 사진의 콧대가 "더 선명"하다고 한 가장 큰 이유다. 목표에서 우리 결과를
   빼면 콧대를 따라 흰 줄이, 코끝에 둥근 점이 남는다. `nose` 지도를 얼굴 랜드마크로 그리고, 흰색 쪽으로 조금 옮긴다
-  (코끝 17%, 콧대는 그 절반). 음영을 되돌리는 값을 키우는 것으로는 줄의 흰색이 나오지 않고 볼과 턱까지 진해진다.
+  (흐리기 전 무게가 코끝 1, 콧대 0.5). 피부를 곱해 마스크로 가린 코에는 넣지 않는다(`coveredNoseGetsNoHighlight`). 옮기는
+  양은 그 자리 밝기에 비례한다. 고정 비율이면 어두운 피부의 코끝이 분필처럼 뜬다(`noseHighlightAddsNoMoreLightToDarkSkin`). 음영을 되돌리는 값을 키우는 것으로는 줄의 흰색이 나오지 않고 볼과 턱까지 진해진다.
 - 윤곽(2026-12-22): 사용자가 색은 "괜찮은데" 콧대가 "희미해진 느낌"이라고 했다. 원인은 둘이라 두 곳에서 되돌린다.
   - 스무딩이 콧대 옆 경계를 편다. `shadingAmount`는 고운 결보다 넓은 음영을 밝기로만 되돌린다. 색까지 되돌리거나
     스무딩 반경을 줄이면 볼의 붉은 얼룩이 살아난다(`shadingLeavesBlotchesOfColorEvenedOut`).
@@ -161,14 +169,14 @@ nonisolated final class CorrectionPipeline: Sendable {
   (`highlightsOnANoseStayApart`).
 - `face`, `lips`, `nose` 지도는 작은 텍스처로 넘기고 GPU가 늘린다. 스무딩 마스크처럼 CPU에서 사진 크기로 그리지 않는다.
 - 값은 사용자가 준 실내 셀카 한 쌍(classic 결과와 목표 사진)의 부위별 평균색에 맞췄다. classic 결과에서 미백과 혈색을
-  거꾸로 풀어 원본을 추정하고, 앱의 실제 bright 결과가 피부, 입술, 배경에서 목표와 채널마다 6(0~255) 안에 드는 것을
-  봤다. 머리카락은 목표보다 8~12 밝다(어두운 부분은 같고, 빛이 비친 가닥이 밝다). 두 사진은 잇달아 찍은 다른 컷이라 픽셀 단위로는 비교하지 못했다.
+  거꾸로 풀어 원본을 추정하고, 앱의 실제 bright 결과가 피부 전체, 입술, 배경의 평균색에서 목표와 채널마다 6(0~255) 안에
+  드는 것을 봤다. 부위를 나눠 보면 턱처럼 6을 넘는 곳이 있다(아래). 머리카락은 목표보다 8~12 밝다(어두운 부분은 같고, 빛이 비친 가닥이 밝다). 두 사진은 잇달아 찍은 다른 컷이라 픽셀 단위로는 비교하지 못했다.
 - 윤곽 값은 같은 사진에서 classic의 스무딩까지 거꾸로 푼 원본으로 맞췄다. 스무딩을 풀지 않고 비교하면 두 번 뭉개진
   결과를 보게 된다(2026-12-21에 그렇게 비교했다). 푸는 방법은 원본이 있는 CC0 인물 사진에서 결의 세기가 원본의
   98~107%로 돌아오는 것으로 확인했다.
 - 눈, 눈썹, 코를 비교할 때는 두 얼굴을 랜드마크로 겹친 뒤 어긋남을 먼저 잰다. 2026-12-23에 이미 겹친 그림을 한 번 더
   옮겨 10픽셀(폭 1152 기준) 어긋난 채로 쟀고, 눈 위아래에 없는 차이가 나왔다.
-- 목표와 아직 다른 것(2026-12-23): 턱은 목표보다 9 어둡고, 볼의 모공은 더 보인다. 목표는 턱이 약 4% 좁고 눈이 약 5%
+- 목표와 아직 다른 것(2026-12-23): 턱은 목표보다 6~7 어둡고, 이마는 4~6 밝고, 볼의 모공은 더 보인다. 목표는 턱이 약 4% 좁고 눈이 약 5%
   큰데, 얼굴형 보정은 2단계라 넣지 않았다(PRODUCT.md).
 - 그 사진과 결과물은 저장소에 없고, 넣지 않는다(사용자 지시).
 

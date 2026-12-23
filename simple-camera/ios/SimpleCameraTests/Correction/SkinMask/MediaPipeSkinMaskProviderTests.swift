@@ -31,20 +31,25 @@ struct MediaPipeSkinMaskProviderTests {
 
   /// Points on portrait.jpg as fractions of width and height from the top-left.
   private enum Portrait {
-    static let skin = [(0.56, 0.26), (0.42, 0.48), (0.64, 0.78)]  // Forehead, cheek, neck.
-    static let notSkin = [
-      (0.42, 0.36), (0.675, 0.345),  // Eyes.
-      (0.57, 0.565),  // Lips.
-    ]
     static let cheek = (0.42, 0.48)
+    static let skin = [(0.56, 0.26), cheek, (0.64, 0.78)]  // Forehead, cheek, neck.
     static let eyes = [(0.42, 0.36), (0.675, 0.345)]
+    static let underEyes = [(0.42, 0.4), (0.675, 0.385)]
     static let lips = (0.57, 0.565)
+    static let notSkin = eyes + [lips]
+    static let hairBesideTheCheek = (0.32, 0.476)
     static let background = [(0.03, 0.02), (0.1, 0.3)]  // Leaves.
   }
 
   /// Weight treated as clearly skin, and as clearly left alone.
   private let skinWeight: UInt8 = 128
   private let untouchedWeight: UInt8 = 13
+  /// Weight of a highlight that shows, and the largest step between two neighbouring pixels that
+  /// still looks like a slow fade.
+  private let visibleHighlight: UInt8 = 64
+  private let smoothStep = 8
+  /// Weights closer than this light skin about the same.
+  private let similarWeight = 26
 
   @Test func portraitMaskCoversSkinButNotEyesOrLips() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
@@ -59,8 +64,8 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
-  /// Brows and the skin around the eyes keep their depth, while cheeks and lips are lit.
-  @Test func portraitFaceLightIsWeakerAroundTheEyes() async throws {
+  /// Eyes keep their depth, while cheeks and lips are lit.
+  @Test func portraitFaceLightIsWeakerOnTheEyes() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
 
     let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
@@ -77,21 +82,32 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
-  /// A step in the light would show as a dark ring around an eye or a brow.
-  @Test func portraitFaceLightFadesWithoutAStep() async throws {
+  /// A step in the light would show as a dark ring around an eye.
+  @Test func portraitFaceLightFadesSlowlyFromAnEyeToTheCheek() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
 
     let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
 
     let face = try #require(mask.face)
     let weights = try grayPixels(of: face).map(Int.init)
-    let stepsDown = weights.indices.dropLast(face.width).map { index in
-      abs(weights[index] - weights[index + face.width])
+    let (eye, cheek) = (Portrait.eyes[0], Portrait.cheek)
+    let column = Int(eye.0 * Double(face.width))
+    let rows = Int(eye.1 * Double(face.height))..<Int(cheek.1 * Double(face.height))
+    let steps = rows.map { row in
+      abs(weights[(row + 1) * face.width + column] - weights[row * face.width + column])
     }
-    let stepsAcross = weights.indices.filter { ($0 + 1) % face.width != 0 }.map { index in
-      abs(weights[index] - weights[index + 1])
-    }
-    #expect(try #require((stepsDown + stepsAcross).max()) <= 8)
+    #expect(try #require(steps.max()) <= smoothStep)
+  }
+
+  /// Light that spills past the face would show as a glow around it.
+  @Test func portraitFaceLightStaysOnSkin() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    let face = try #require(mask.face)
+    let (x, y) = Portrait.hairBesideTheCheek
+    #expect(try maskValue(face, x: x, y: y) <= untouchedWeight)
   }
 
   @Test func portraitNoseHighlightLiesOnTheBridgeAndTheTip() async throws {
@@ -109,11 +125,71 @@ struct MediaPipeSkinMaskProviderTests {
     }
     let (tip, bridge) = (try weight(4), try weight(6))
     #expect(tip >= skinWeight)
-    #expect(bridge >= 64 && bridge < tip)
+    #expect(bridge >= visibleHighlight && bridge < tip)
     // Both wings of the nose, the inner corners of the eyes, the cheeks and the upper lip.
     for landmark in [129, 358, 133, 362, 50, 280, 0] {
       #expect(try weight(landmark) == 0, "landmark \(landmark)")
     }
+  }
+
+  /// A face mask hides the nose, and a white dot on the cloth would look like a stain.
+  @Test func coveredNoseGetsNoHighlight() async throws {
+    let photo = try redrawn(try fixturePhoto("portrait")) { context, size in
+      context.setFillColor(red: 0.35, green: 0.5, blue: 0.65, alpha: 1)
+      context.fill(
+        CGRect(
+          x: 0.36 * size.width, y: 0.3 * size.height, width: 0.4 * size.width,
+          height: 0.26 * size.height))
+    }
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+    let face = try #require(
+      try MediaPipeTasks(bundle: .main).faceLandmarker
+        .detect(image: MPImage(cgImage: photo)).faceLandmarks.first)
+
+    let mask = try #require(try await provider.skinMask(for: photo))
+
+    let nose = try #require(mask.nose)
+    let weight = try maskValue(nose, x: Double(face[4].x), y: Double(face[4].y))
+    #expect(weight <= untouchedWeight)
+  }
+
+  /// The area without light around an eye grows with the face. On a small face a fixed one would
+  /// reach the cheek and leave a dark band.
+  @Test func skinUnderTheEyesOfASmallFaceIsLitLikeThatOfALargeOne() async throws {
+    let photo = try fixturePhoto("portrait")
+    let share = 0.4
+    let small = try redrawn(photo) { context, size in
+      let whole = CGRect(origin: .zero, size: size)
+      context.setFillColor(gray: 0.6, alpha: 1)
+      context.fill(whole)
+      context.draw(
+        photo,
+        in: CGRect(x: 0, y: 0, width: share * size.width, height: share * size.height))
+    }
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let largeMask = try #require(try await provider.skinMask(for: photo))
+    let smallMask = try #require(try await provider.skinMask(for: small))
+
+    let (largeFace, smallFace) = (try #require(largeMask.face), try #require(smallMask.face))
+    for (x, y) in Portrait.underEyes {
+      let onLarge = Int(try maskValue(largeFace, x: x, y: y))
+      let onSmall = Int(try maskValue(smallFace, x: share * x, y: 1 - share * (1 - y)))
+      #expect(abs(onSmall - onLarge) <= similarWeight, "\(onSmall) and \(onLarge)")
+    }
+  }
+
+  /// The photo with `draw` on top. Core Graphics runs bottom-up.
+  private func redrawn(_ photo: CGImage, draw: (CGContext, CGSize) -> Void) throws -> CGImage {
+    let context = try #require(
+      CGContext(
+        data: nil, width: photo.width, height: photo.height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let size = CGSize(width: photo.width, height: photo.height)
+    context.draw(photo, in: CGRect(origin: .zero, size: size))
+    draw(context, size)
+    return try #require(context.makeImage())
   }
 
   @Test func portraitLipWeightCoversOnlyLips() async throws {

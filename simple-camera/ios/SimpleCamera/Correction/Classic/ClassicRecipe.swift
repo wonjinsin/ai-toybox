@@ -39,12 +39,12 @@ nonisolated struct ClassicRecipe: Sendable {
     shadingAmount: 0.3, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
     tone: Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
-      lipDepth: 0.19, noseLight: 0.17))
+      lipDepth: 0.19, noseLight: 0.23))
 }
 
 extension ClassicRecipe {
-  /// Each amount is 0 for no effect. The two that add light must be at most 1, which keeps
-  /// highlights from clipping.
+  /// Each amount is 0 for no effect. `shadowLift`, `faceLight` and `noseLight` must be at most 1,
+  /// which keeps highlights from clipping.
   nonisolated struct Tone: Sendable {
     /// How much dark parts of the whole picture are brightened, colour kept.
     let shadowLift: Float
@@ -60,7 +60,8 @@ extension ClassicRecipe {
     let coolness: Float
     /// How far lips move away from gray toward their own red.
     let lipDepth: Float
-    /// How far the highlight on a nose moves toward white where it is strongest, on the tip.
+    /// How far the highlight on a nose moves toward white, as a share of how bright the skin is
+    /// there. The tip gets the most.
     let noseLight: Float
   }
 }
