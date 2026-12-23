@@ -12,4 +12,6 @@ nonisolated struct SkinMask: Sendable {
   var lips: CGImage?
   /// Weight of the highlight along the bridge of the nose and on its tip. `nil` means none.
   var nose: CGImage?
+  /// Outline and eyes of each face, for a recipe that changes their shape.
+  var faceShapes: [FaceShape] = []
 }

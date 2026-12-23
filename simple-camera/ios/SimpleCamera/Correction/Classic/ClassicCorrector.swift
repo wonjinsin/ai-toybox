@@ -3,7 +3,8 @@ import Foundation
 import Metal
 
 /// Runs a recipe on the GPU: smoothing, shading, texture, whitening and rosiness where
-/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere.
+/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere and
+/// its shape on faces.
 nonisolated final class ClassicCorrector: Sendable {
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: Kernels?
@@ -51,14 +52,19 @@ nonisolated final class ClassicCorrector: Sendable {
         pass, on: correctedBuffer, mask: mask, skinWeight: maskBuffer, params: &params)
     }
 
-    // The CGContext reads photoBuffer, so the result is copied back into it.
-    guard let copyBack = commandBuffer.makeBlitCommandEncoder() else {
-      throw AppError(.renderFailed)
+    // The CGContext reads photoBuffer, so the result has to end up there.
+    if let warp = recipe.warp(of: mask, width: width, height: height) {
+      try kernels.runWarp(
+        pass, from: correctedBuffer, to: photoBuffer, by: warp, params: &params)
+    } else {
+      guard let copyBack = commandBuffer.makeBlitCommandEncoder() else {
+        throw AppError(.renderFailed)
+      }
+      copyBack.copy(
+        from: correctedBuffer, sourceOffset: 0, to: photoBuffer, destinationOffset: 0,
+        size: pixelCount * 4)
+      copyBack.endEncoding()
     }
-    copyBack.copy(
-      from: correctedBuffer, sourceOffset: 0, to: photoBuffer, destinationOffset: 0,
-      size: pixelCount * 4)
-    copyBack.endEncoding()
 
     try await Self.run(commandBuffer)
     // The context reads photoBuffer's memory but does not retain the buffer.
@@ -180,6 +186,7 @@ extension ClassicCorrector {
     let sharpenOutsideSkin: any MTLComputePipelineState
     let averageNearbySkin: any MTLComputePipelineState
     let applyTone: any MTLComputePipelineState
+    let movePixels: any MTLComputePipelineState
     /// Live frames only: into and out of the packed RGBA layout the passes above read.
     let packFrame: any MTLComputePipelineState
     let unpackFrame: any MTLComputePipelineState
@@ -193,6 +200,7 @@ extension ClassicCorrector {
         let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
         let nearbyFunction = library.makeFunction(name: "averageNearbySkin"),
         let toneFunction = library.makeFunction(name: "applyTone"),
+        let moveFunction = library.makeFunction(name: "movePixels"),
         let packFunction = library.makeFunction(name: "packFrame"),
         let unpackFunction = library.makeFunction(name: "unpackFrame"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
@@ -200,6 +208,7 @@ extension ClassicCorrector {
         let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction),
         let averageNearbySkin = try? device.makeComputePipelineState(function: nearbyFunction),
         let applyTone = try? device.makeComputePipelineState(function: toneFunction),
+        let movePixels = try? device.makeComputePipelineState(function: moveFunction),
         let packFrame = try? device.makeComputePipelineState(function: packFunction),
         let unpackFrame = try? device.makeComputePipelineState(function: unpackFunction)
       else { return nil }
@@ -210,6 +219,7 @@ extension ClassicCorrector {
       self.sharpenOutsideSkin = sharpenOutsideSkin
       self.averageNearbySkin = averageNearbySkin
       self.applyTone = applyTone
+      self.movePixels = movePixels
       self.packFrame = packFrame
       self.unpackFrame = unpackFrame
     }
@@ -242,6 +252,27 @@ extension ClassicCorrector {
           weightTexture(of: mask?.nose), nearby,
         ],
         params: &params)
+    }
+
+    /// Encodes the pass that writes the pixels of `corrected` to `moved` where `warp` puts them.
+    func runWarp(
+      _ pass: PassEncoder, from corrected: any MTLBuffer, to moved: any MTLBuffer,
+      by warp: FaceWarp, params: inout ClassicParams
+    ) throws {
+      let grid = warp.grid()
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .rg16Float, width: grid.columns, height: grid.rows, mipmapped: false)
+      guard let offsets = device.makeTexture(descriptor: descriptor) else {
+        throw AppError(.renderFailed)
+      }
+      grid.offsets.withUnsafeBytes { bytes in
+        guard let start = bytes.baseAddress else { return }
+        offsets.replace(
+          region: MTLRegionMake2D(0, 0, grid.columns, grid.rows), mipmapLevel: 0,
+          withBytes: start, bytesPerRow: grid.columns * MemoryLayout<SIMD2<Float16>>.stride)
+      }
+      try pass.run(
+        movePixels, buffers: [corrected, moved], textures: [offsets], params: &params)
     }
 
     /// One byte per pixel of a gray image; a single 0 without one.

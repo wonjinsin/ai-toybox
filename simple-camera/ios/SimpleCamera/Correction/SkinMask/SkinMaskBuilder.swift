@@ -67,7 +67,18 @@ nonisolated enum SkinMaskBuilder {
     else {
       throw AppError(.renderFailed)
     }
-    return SkinMask(image: image, face: faceImage, lips: lipsImage, nose: noseImage)
+    return SkinMask(
+      image: image, face: faceImage, lips: lipsImage, nose: noseImage,
+      faceShapes: faces.map(shape(of:)))
+  }
+
+  private static func shape(of face: [NormalizedLandmark]) -> FaceShape {
+    func points(_ indices: [Int]) -> [SIMD2<Double>] {
+      indices.filter(face.indices.contains).map { SIMD2(Double(face[$0].x), Double(face[$0].y)) }
+    }
+    return FaceShape(
+      leftOutline: points(SkinRegion.leftOutline), rightOutline: points(SkinRegion.rightOutline),
+      eyes: SkinRegion.eyes.map(points))
   }
 
   private static func product(_ weights: [UInt8], _ others: [UInt8]) -> [UInt8] {

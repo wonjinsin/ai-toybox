@@ -38,7 +38,7 @@ spec·plan(`docs/harness-flow/`, 로컬 전용), 이 rules, DESIGN.md(화면 규
 | `SimpleCamera/Photos/` | 사진 고르기 연결, 추가 전용 저장, 마지막 저장 썸네일 | 보정 |
 | `SimpleCamera/Correction/` | 보정 방식 목록·기억, 파이프라인 | SwiftUI, AVFoundation, Photos |
 | `.../Correction/SkinMask/` | `SkinMask`, `SkinMaskProvider`, MediaPipe 구현 | 보정 연산 |
-| `.../Correction/Classic/` | 방식별 레시피(`ClassicRecipe`), Metal 셰이더와 실행 | MediaPipe 호출 |
+| `.../Correction/Classic/` | 방식별 레시피(`ClassicRecipe`), 얼굴형 계산(`FaceWarp`), Metal 셰이더와 실행 | MediaPipe 호출 |
 | `SimpleCamera/Shared/` | `AppError`, 로그 카테고리 | 제품 판단, 화면 문구 |
 | `SimpleCamera/Resources/Models/` | 내려받은 모델 파일(git 제외) | 손으로 만든 파일 |
 | `SimpleCamera/Resources/MethodSamples/` | 카메라 방식 줄의 고정 예시 사진(스크립트로 만듦, 원본 `design/assets/`) | 실제 지인 얼굴 사진, 상용 앱 결과 |

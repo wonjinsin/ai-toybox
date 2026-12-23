@@ -15,7 +15,9 @@ struct ClassicFrameRendererTests {
     // Large enough for the grid of nearby skin to be coarser than the picture.
     let photo = try noisyImage(width: 360, height: 480)
     let half = try halfMask(width: 360, height: 480)
-    let mask = SkinMask(image: half, face: half, lips: half, nose: half)
+    let mask = SkinMask(
+      image: half, face: half, lips: half, nose: half,
+      faceShapes: [drawnFace(centeredAt: 180, 240, faceWidth: 200, width: 360, height: 480)])
     let saved = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe)
     let renderer = ClassicFrameRenderer()
 

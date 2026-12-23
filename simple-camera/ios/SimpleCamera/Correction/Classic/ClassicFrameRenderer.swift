@@ -64,9 +64,14 @@ nonisolated final class ClassicFrameRenderer {
       try kernels.runTone(
         pass, on: buffers.corrected, mask: mask, skinWeight: buffers.mask, params: &params)
     }
+    var finished = buffers.corrected
+    if let warp = recipe.warp(of: mask, width: width, height: height) {
+      // The passes above are done with the packed frame, so its buffer takes the moved pixels.
+      finished = buffers.photo
+      try kernels.runWarp(pass, from: buffers.corrected, to: finished, by: warp, params: &params)
+    }
     try pass.run(
-      kernels.unpackFrame, buffers: [buffers.corrected], textures: [targetTexture],
-      params: &params)
+      kernels.unpackFrame, buffers: [finished], textures: [targetTexture], params: &params)
     // The Core Video textures must outlive the GPU work that reads and writes them.
     withExtendedLifetime((source, target)) {
       commandBuffer.commit()

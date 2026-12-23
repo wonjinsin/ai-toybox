@@ -24,6 +24,8 @@ nonisolated struct ClassicRecipe: Sendable {
   /// Light and colour for the whole picture, after the stages above. `nil` skips this
   /// stage, and callers then leave a picture without a face untouched.
   let tone: Tone?
+  /// How faces change shape, after everything else. `nil` leaves every pixel in its place.
+  var shape: Shape?
 
   /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.
   static let standard = ClassicRecipe(
@@ -39,7 +41,8 @@ nonisolated struct ClassicRecipe: Sendable {
     shadingAmount: 0.3, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
     tone: Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
-      lipDepth: 0.19, noseLight: 0.23))
+      lipDepth: 0.19, noseLight: 0.23),
+    shape: Shape(jawSlimming: 0.033, eyeGrowth: 0.06))
 }
 
 extension ClassicRecipe {
@@ -63,5 +66,13 @@ extension ClassicRecipe {
     /// How far the highlight on a nose moves toward white, as a share of how bright the skin is
     /// there. The tip gets the most.
     let noseLight: Float
+  }
+
+  /// Each amount is 0 for no effect. They stay far below 1, or the picture would fold.
+  nonisolated struct Shape: Sendable {
+    /// How much narrower a face gets at the jaw, as a share of its width there.
+    let jawSlimming: Double
+    /// How much larger the middle of an eye gets.
+    let eyeGrowth: Double
   }
 }

@@ -241,6 +241,26 @@ struct MediaPipeSkinMaskProviderTests {
     #expect(weight(x: lower.x, y: (lower.y + openFace[17].y) / 2) == 255)
   }
 
+  @Test func portraitFaceShapeFollowsTheOutlineAndTheEyes() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    let face = try #require(mask.faceShapes.first)
+    #expect(mask.faceShapes.count == 1)
+    for outline in [face.leftOutline, face.rightOutline] {
+      let (top, chin) = (try #require(outline.first), try #require(outline.last))
+      #expect(top.y < Portrait.skin[0].1 && chin.y > Portrait.lips.1)
+    }
+    #expect(try #require(face.leftOutline.map(\.x).min()) < Portrait.cheek.0)
+    #expect(try #require(face.rightOutline.map(\.x).max()) > Portrait.eyes[1].0)
+    #expect(face.eyes.count == Portrait.eyes.count)
+    for (eye, (x, y)) in zip(face.eyes, Portrait.eyes) {
+      let center = eye.reduce(.zero, +) / Double(eye.count)
+      #expect(abs(center.x - x) < 0.03 && abs(center.y - y) < 0.03, "eye at \(center)")
+    }
+  }
+
   /// The live preview sends camera frames through MediaPipe's live-stream mode.
   @Test(.timeLimit(.minutes(1)))
   func liveFrameOfAPortraitGetsASkinMask() async throws {

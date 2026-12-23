@@ -23,6 +23,12 @@ struct MediaPipeTasksTests {
     #expect(Set(SkinRegion.lipsOutline + SkinRegion.mouthOpening) == named)
   }
 
+  @Test func outlineLandmarksAreTheOnesMediaPipeNames() {
+    let named = Set(FaceLandmarksConnections.faceOval.flatMap { [$0.start, $0.end] })
+
+    #expect(Set(SkinRegion.leftOutline + SkinRegion.rightOutline) == named)
+  }
+
   @Test func bundleWithoutModelsThrowsModelMissing() {
     let bundleWithoutModels = Bundle(for: TestBundleToken.self)
 

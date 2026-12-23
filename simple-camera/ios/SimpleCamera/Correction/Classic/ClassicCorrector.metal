@@ -293,6 +293,50 @@ kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
   corrected[index] = premultipliedPixel(rgb, source.a);
 }
 
+// Shares of four pixels in a row for a point `t` of the way from the second to the third
+// (Catmull-Rom). Blending only the nearest two would blur lashes and brows.
+static float4 cubicShares(float t) {
+  float t2 = t * t;
+  float t3 = t2 * t;
+  return float4(-0.5 * t + t2 - 0.5 * t3, 1.0 - 2.5 * t2 + 1.5 * t3,
+                0.5 * t + 2.0 * t2 - 1.5 * t3, 0.5 * t3 - 0.5 * t2);
+}
+
+// Pass 6, only for recipes with a shape and pictures with a face: takes each pixel from the place
+// a coarse grid says, as an offset in pixels. Pixels that stay keep their exact bytes.
+kernel void movePixels(device const uchar4 *corrected [[buffer(0)]],
+                       device uchar4 *moved [[buffer(1)]],
+                       constant ClassicParams &params [[buffer(2)]],
+                       texture2d<float, access::sample> offsets [[texture(0)]],
+                       uint2 gid [[thread_position_in_grid]]) {
+  if (gid.x >= params.width || gid.y >= params.height) {
+    return;
+  }
+  constexpr sampler stretched(coord::normalized, address::clamp_to_edge, filter::linear);
+  uint index = gid.y * params.width + gid.x;
+  // The outer grid points lie on the edges of the picture, not half a cell inside.
+  float2 points = float2(offsets.get_width(), offsets.get_height());
+  float2 place = (float2(gid) + 0.5) / float2(params.width, params.height);
+  float2 offset = offsets.sample(stretched, (place * (points - 1.0) + 0.5) / points).rg;
+  if (all(offset == 0.0)) {
+    moved[index] = corrected[index];
+    return;
+  }
+  float2 source = float2(gid) + offset;
+  int2 corner = int2(floor(source));
+  float4 across = cubicShares(source.x - float(corner.x));
+  float4 down = cubicShares(source.y - float(corner.y));
+  float4 sum = 0;
+  for (int row = 0; row < 4; ++row) {
+    uint y = uint(clamp(corner.y + row - 1, 0, int(params.height) - 1));
+    for (int column = 0; column < 4; ++column) {
+      uint x = uint(clamp(corner.x + column - 1, 0, int(params.width) - 1));
+      sum += down[row] * across[column] * float4(corrected[y * params.width + x]) / 255.0;
+    }
+  }
+  moved[index] = premultipliedPixel(sum.rgb, uchar(round(saturate(sum.a) * 255.0)));
+}
+
 // Live frames, before pass 1: copies a camera frame (any 8-bit texture layout) into the packed
 // RGBA buffer the passes read, so preview and photo share every pass above.
 kernel void packFrame(device uchar4 *photo [[buffer(0)]],

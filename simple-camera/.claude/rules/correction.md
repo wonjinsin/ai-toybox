@@ -69,6 +69,8 @@ nonisolated struct SkinMask: Sendable {
   var lips: CGImage?
   /// Weight of the highlight along the bridge of the nose and on its tip. `nil` means none.
   var nose: CGImage?
+  /// Outline and eyes of each face, for a recipe that changes their shape.
+  var faceShapes: [FaceShape] = []
 }
 
 // Correction/SkinMask/SkinMaskProvider.swift
@@ -104,10 +106,12 @@ nonisolated final class CorrectionPipeline: Sendable {
 |---|---|
 | 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술), 입술과 입 안 윤곽, 콧대와 코끝 | `SkinMask/SkinRegion.swift` 상수 |
 | MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게, 얼굴 빛이 옅어지는 넓이, 콧대 하이라이트의 폭 | `SkinMask/SkinMaskBuilder.swift` |
+| 얼굴 윤곽과 눈의 좌표(`FaceShape`, 사진 폭과 높이의 비율) | `SkinMask/SkinRegion.swift`의 번호, `SkinMaskBuilder`가 채움 |
+| 얼굴형을 바꿀 때 픽셀이 어디서 오나 | `Classic/FaceWarp.swift`(순수 계산), 옮기는 것은 셰이더 `movePixels` |
 | 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
 | 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
 | classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 일곱 값) | `Classic/ClassicRecipe.swift`의 `bright` |
+| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 일곱 값 + 얼굴형 두 값) | `Classic/ClassicRecipe.swift`의 `bright` |
 | 스무딩·음영·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 콧대 하이라이트는 `nose`, 윤곽은 마스크 안) | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
@@ -180,9 +184,27 @@ nonisolated final class CorrectionPipeline: Sendable {
   98~107%로 돌아오는 것으로 확인했다.
 - 눈, 눈썹, 코를 비교할 때는 두 얼굴을 랜드마크로 겹친 뒤 어긋남을 먼저 잰다. 2026-12-23에 이미 겹친 그림을 한 번 더
   옮겨 10픽셀(폭 1152 기준) 어긋난 채로 쟀고, 눈 위아래에 없는 차이가 나왔다.
-- 목표와 아직 다른 것(2026-12-23): 턱은 목표보다 6~7 어둡고, 이마는 4~6 밝고, 볼의 모공은 더 보인다. 목표는 턱이 약 4% 좁고 눈이 약 5%
-  큰데, 얼굴형 보정은 2단계라 넣지 않았다(PRODUCT.md).
+- 목표와 아직 다른 것(2026-12-23): 턱은 목표보다 6~7 어둡고, 이마는 4~6 밝고, 볼의 모공은 더 보인다. 턱이 약 4%
+  짧고 입술이 7% 얇은 것도 보이지만, 두 컷의 표정 차이일 수 있어 넣지 않았다.
 - 그 사진과 결과물은 저장소에 없고, 넣지 않는다(사용자 지시).
+
+## bright의 얼굴형 (2026-12-23)
+
+- 사용자 결정이다("넣어줘"). 레시피의 `shape`가 있을 때만 맨 마지막에 `movePixels`가 돈다. classic과 얼굴 없는 사진은 이
+  단계를 거치지 않는다(`pictureWithoutAFaceOrAShapeKeepsItsBytes`). 톤 뒤에 두므로 마스크와 지도는 원래 자리 그대로 쓴다.
+- 턱선은 3.3% 좁히고 눈은 가운데에서 6% 키운다. 두 사진의 랜드마크 거리로 맞췄고, 앱 코드로 계산한 광대·볼·턱의 폭과
+  눈의 크기가 목표와 1% 안이다. 안쪽 눈꼬리 사이는 목표보다 2% 좁다(눈을 가운데에서 키우기 때문).
+- 옮기는 양은 `FaceWarp`가 긴 변 96칸 격자에 순수 Swift로 계산하고, GPU는 격자를 늘려 읽는다. 얼굴 수와 상관없이
+  셰이더 비용이 같고, 접힘을 GPU 없이 확인할 수 있다(`pictureNeverFolds`: 기울인 얼굴, 돌린 얼굴, 나란한 얼굴, 잘린 얼굴).
+- 픽셀 계산은 비율이 아니라 픽셀 좌표로 한다. 폭과 높이의 비율 그대로 재면 기울인 얼굴이 찌그러진다.
+- 가장자리 처리 세 가지: 많이 돌린 얼굴에서 가려진 쪽 윤곽이 가운데를 넘어가면 그쪽은 움직이지 않는다. 턱 끝에서는
+  윤곽을 끝까지 따라가지 않고 폭을 고정해 천천히 없앤다(바로 아래 옷깃이 급하게 휘지 않게). 사진 가장자리에서는 가져올
+  픽셀이 없으므로 0으로 줄인다(`colorsComeFromInsideThePicture`).
+- 옮긴 픽셀은 둘레 16개로 섞는다(Catmull-Rom). 가까운 4개만 섞으면 눈썹과 속눈썹이 흐려진다(`fineLinesOnTheFaceStaySharp`).
+- 한계: 얼굴 옆의 곧은 선과 볼에 댄 손가락은 턱선과 함께 조금 휜다. 폭 1152 사진에서 가장 많이 움직인 곳이 6.4픽셀이다.
+- 확인은 좌표 계산과 그린 무늬로만 했다. 실제 사진에 건 모습은 아직 아무도 비교하지 않았고, 사용자가 iPhone에서 본다.
+  `method-bright.png`는 얼굴형을 넣기 전 결과다. `make-method-samples.sh`를 돌리면 얼굴형까지 들어간다.
+- 얼굴형을 넣은 뒤로 앱의 bright 결과는 원본과 픽셀 자리가 다르다. 부위별 색을 목표와 다시 비교하려면 `shape`를 뺀 결과로 한다.
 
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는
