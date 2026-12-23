@@ -6,12 +6,16 @@ import MediaPipeTasksVision
 nonisolated enum SkinRegion {
   static let skinCategories = [2, 3]
 
-  /// Face parts smoothing must not blur, as MediaPipe's own landmark contours.
-  static let excludedFeatures: [[Connection]] = [
+  static let eyesAndBrows: [[Connection]] = [
     FaceLandmarksConnections.leftEye, FaceLandmarksConnections.rightEye,
     FaceLandmarksConnections.leftEyebrow, FaceLandmarksConnections.rightEyebrow,
-    FaceLandmarksConnections.lips,
   ]
+  /// Face parts smoothing must not blur, as MediaPipe's own landmark contours.
+  static let excludedFeatures = eyesAndBrows + [FaceLandmarksConnections.lips]
+
+  /// The ridge of the nose from between the eyes to just above the tip, and the tip.
+  static let noseBridge = [168, 6, 197, 195]
+  static let noseTip = 4
 
   /// The outer edge of the lips and the edge of the opening between them, as landmark numbers in
   /// drawing order. MediaPipe's `lips` contour names the same landmarks without an order.

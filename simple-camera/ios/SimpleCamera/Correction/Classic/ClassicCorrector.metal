@@ -19,6 +19,7 @@ struct ClassicParams {
   int contourRadius;
   float coolness;
   float lipDepth;
+  float noseLight;
 };
 
 constant float3 kLumaWeights = float3(0.299, 0.587, 0.114);
@@ -259,14 +260,16 @@ kernel void averageNearbySkin(device const uchar4 *corrected [[buffer(0)]],
 }
 
 // Pass 5, only for recipes with a tone: light and colour for the whole picture, with extra
-// light on the face and more colour on the lips. Works in place, since no pixel looks at its
-// neighbours. The textures are small and the sampler stretches them over the picture.
+// light on the face, more colour on the lips and a highlight on the nose, which moves toward
+// white like shine on skin. Works in place, since no pixel looks at its neighbours. The textures
+// are small and the sampler stretches them over the picture.
 kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
                       device const uchar *mask [[buffer(1)]],
                       constant ClassicParams &params [[buffer(2)]],
                       texture2d<float, access::sample> face [[texture(0)]],
                       texture2d<float, access::sample> lips [[texture(1)]],
-                      texture2d<float, access::sample> nearby [[texture(2)]],
+                      texture2d<float, access::sample> nose [[texture(2)]],
+                      texture2d<float, access::sample> nearby [[texture(3)]],
                       uint2 gid [[thread_position_in_grid]]) {
   if (gid.x >= params.width || gid.y >= params.height) {
     return;
@@ -279,7 +282,9 @@ kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
   float3 rgb = addLight(float3(source.rgb) / 255.0, face.sample(stretched, place).r,
                         nearby.sample(stretched, place).rg, share, params);
   rgb = deepenLips(rgb, params.lipDepth * lips.sample(stretched, place).r);
-  corrected[index] = premultipliedPixel(coolDown(rgb, params.coolness), source.a);
+  rgb = coolDown(rgb, params.coolness);
+  rgb = mix(rgb, 1.0, params.noseLight * nose.sample(stretched, place).r);
+  corrected[index] = premultipliedPixel(rgb, source.a);
 }
 
 // Live frames, before pass 1: copies a camera frame (any 8-bit texture layout) into the packed

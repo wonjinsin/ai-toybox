@@ -36,6 +36,9 @@ struct MediaPipeSkinMaskProviderTests {
       (0.42, 0.36), (0.675, 0.345),  // Eyes.
       (0.57, 0.565),  // Lips.
     ]
+    static let cheek = (0.42, 0.48)
+    static let eyes = [(0.42, 0.36), (0.675, 0.345)]
+    static let lips = (0.57, 0.565)
     static let background = [(0.03, 0.02), (0.1, 0.3)]  // Leaves.
   }
 
@@ -56,18 +59,60 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
-  /// Light on a face must reach what smoothing leaves out, or eyes and lips stay dark.
-  @Test func portraitFaceWeightIncludesEyesAndLips() async throws {
+  /// Brows and the skin around the eyes keep their depth, while cheeks and lips are lit.
+  @Test func portraitFaceLightIsWeakerAroundTheEyes() async throws {
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
 
     let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
 
     let face = try #require(mask.face)
-    for (x, y) in Portrait.skin + Portrait.notSkin {
-      #expect(try maskValue(face, x: x, y: y) >= skinWeight, "face at \(x), \(y)")
+    let cheek = try maskValue(face, x: Portrait.cheek.0, y: Portrait.cheek.1)
+    #expect(cheek >= skinWeight)
+    #expect(try maskValue(face, x: Portrait.lips.0, y: Portrait.lips.1) >= skinWeight)
+    for (x, y) in Portrait.eyes {
+      #expect(try maskValue(face, x: x, y: y) < cheek / 2, "eye at \(x), \(y)")
     }
     for (x, y) in Portrait.background {
       #expect(try maskValue(face, x: x, y: y) == 0, "background at \(x), \(y)")
+    }
+  }
+
+  /// A step in the light would show as a dark ring around an eye or a brow.
+  @Test func portraitFaceLightFadesWithoutAStep() async throws {
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+
+    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+
+    let face = try #require(mask.face)
+    let weights = try grayPixels(of: face).map(Int.init)
+    let stepsDown = weights.indices.dropLast(face.width).map { index in
+      abs(weights[index] - weights[index + face.width])
+    }
+    let stepsAcross = weights.indices.filter { ($0 + 1) % face.width != 0 }.map { index in
+      abs(weights[index] - weights[index + 1])
+    }
+    #expect(try #require((stepsDown + stepsAcross).max()) <= 8)
+  }
+
+  @Test func portraitNoseHighlightLiesOnTheBridgeAndTheTip() async throws {
+    let photo = try fixturePhoto("portrait")
+    let provider = MediaPipeSkinMaskProvider(bundle: .main)
+    let face = try #require(
+      try MediaPipeTasks(bundle: .main).faceLandmarker
+        .detect(image: MPImage(cgImage: photo)).faceLandmarks.first)
+
+    let mask = try #require(try await provider.skinMask(for: photo))
+
+    let nose = try #require(mask.nose)
+    func weight(_ landmark: Int) throws -> UInt8 {
+      try maskValue(nose, x: Double(face[landmark].x), y: Double(face[landmark].y))
+    }
+    let (tip, bridge) = (try weight(4), try weight(6))
+    #expect(tip >= skinWeight)
+    #expect(bridge >= 64 && bridge < tip)
+    // Both wings of the nose, the inner corners of the eyes, the cheeks and the upper lip.
+    for landmark in [129, 358, 133, 362, 50, 280, 0] {
+      #expect(try weight(landmark) == 0, "landmark \(landmark)")
     }
   }
 

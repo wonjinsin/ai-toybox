@@ -144,6 +144,7 @@ extension ClassicCorrector {
     var contourRadius: Int32
     var coolness: Float
     var lipDepth: Float
+    var noseLight: Float
 
     /// The recipe for a picture of this size, with its radii turned into pixels.
     init(recipe: ClassicRecipe, width: Int, height: Int) {
@@ -166,6 +167,7 @@ extension ClassicCorrector {
         ClassicCorrector.pixelRadius(recipe.tone?.contourRadius ?? 0, width: width, height: height))
       coolness = recipe.tone?.coolness ?? 0
       lipDepth = recipe.tone?.lipDepth ?? 0
+      noseLight = recipe.tone?.noseLight ?? 0
     }
   }
 
@@ -213,8 +215,8 @@ extension ClassicCorrector {
     }
 
     /// Encodes the passes for a recipe's tone after the skin passes wrote `corrected`.
-    /// `skinWeight` is `mask` drawn at the picture's size. The face and lip weights stay at
-    /// their own size, since the GPU stretches them.
+    /// `skinWeight` is `mask` drawn at the picture's size. The weights of the face, lips and
+    /// nose stay at their own size, since the GPU stretches them.
     func runTone(
       _ pass: PassEncoder, on corrected: any MTLBuffer, mask: SkinMask?,
       skinWeight: any MTLBuffer, params: inout ClassicParams
@@ -235,7 +237,10 @@ extension ClassicCorrector {
         averageNearbySkin, buffers: [corrected, skinWeight], textures: [nearby], params: &params)
       try pass.run(
         applyTone, buffers: [corrected, skinWeight],
-        textures: [weightTexture(of: mask?.face), weightTexture(of: mask?.lips), nearby],
+        textures: [
+          weightTexture(of: mask?.face), weightTexture(of: mask?.lips),
+          weightTexture(of: mask?.nose), nearby,
+        ],
         params: &params)
     }
 

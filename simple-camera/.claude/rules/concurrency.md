@@ -141,7 +141,8 @@ paths:
   bright 때문에 느려지지는 않는다. 느리게 하는 것은 열이다. 카메라를 1분쯤 쓰면 `Serious`가 되고, 그 뒤로는 어느
   버전이든 초당 15~22장이다. 2026-12-22에 잰 bright 16.6/s, classic 14.6/s도 오래 켠 뒤의 값이다. 2026-12-20의
   28.2/s는 앱을 켠 직후 값이라 오래 쓸 때의 속도가 아니다. 뜨거운 bright는 얼굴이 잡힌 프레임이 적어(41개 이하) 표에
-  넣지 않았다. 늘어난 지도 두 장은 식었을 때 약 1ms다. 속도를 비교할 때는 `Thermal State`를 함께 기록하고, 6분쯤
+  넣지 않았다. 늘어난 지도 두 장은 식었을 때 약 1ms다. 이 표 뒤에 콧대 지도 한 장이 더 늘었고(모든 방식), 얼굴 지도를
+  넓게 흐린다(2026-12-23). 속도를 비교할 때는 `Thermal State`를 함께 기록하고, 6분쯤
   식힌 뒤 순서를 바꿔 잰다.
 - 기록은 `xctrace record --instrument 'Points of Interest' --instrument 'Thermal State' --attach SimpleCamera`로 한다. 12초 기록이 26초에 끝났다.
   `Time Profiler`를 `--all-processes`로 함께 켜면 6분이 지나도 저장이 끝나지 않았다.

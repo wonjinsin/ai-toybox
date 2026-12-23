@@ -17,11 +17,13 @@ struct BrightToneTests {
     var skin = false
     var face = false
     var lips = false
+    var nose = false
 
     static let background = Areas()
     static let skin = Areas(skin: true, face: true)
     static let eyes = Areas(face: true)
     static let lips = Areas(face: true, lips: true)
+    static let nose = Areas(skin: true, face: true, nose: true)
   }
 
   /// Smallest change that counts as visible, and the drift 8-bit rounding may cause.
@@ -41,7 +43,8 @@ struct BrightToneTests {
       try halfMask(width: side, height: side, skin: isSet ? 1 : 0)
     }
     let mask = SkinMask(
-      image: try weight(areas.skin), face: try weight(areas.face), lips: try weight(areas.lips))
+      image: try weight(areas.skin), face: try weight(areas.face), lips: try weight(areas.lips),
+      nose: try weight(areas.nose))
     let result = try await ClassicCorrector().render(photo, mask: mask, recipe: .bright)
     return (try color255(of: photo), try color255(of: result))
   }
@@ -81,12 +84,27 @@ struct BrightToneTests {
     #expect(skin.luma > background.luma + visibly)
   }
 
-  /// Smoothing keeps out of the eyes, and light that did too would leave dark rings there.
-  @Test func skinAroundTheEyesIsAsBrightAsTheRestOfTheFace() async throws {
+  /// Smoothing ends sharply around the eyes, and light that did too would leave dark rings there.
+  @Test func faceLightFollowsItsOwnWeightAndNotTheSmoothing() async throws {
     let cheek = try await brighten(Self.cheek, as: .skin).after
     let eyelid = try await brighten(Self.cheek, as: .eyes).after
 
     #expect(abs(eyelid.luma - cheek.luma) <= rounding)
+  }
+
+  /// What makes a nose stand out: a highlight like shine on skin, lighter and closer to white.
+  @Test func noseHighlightIsLighterAndWhiterThanTheSkinAroundIt() async throws {
+    let skin = try await brighten(Self.cheek, as: .skin).after
+    let nose = try await brighten(Self.cheek, as: .nose).after
+
+    #expect(nose.luma > skin.luma + visibly)
+    #expect(nose.red - nose.blue < skin.red - skin.blue - visibly)
+  }
+
+  @Test func noseHighlightOnFairSkinDoesNotClip() async throws {
+    let nose = try await brighten((0.96, 0.82, 0.75), as: .nose).after
+
+    #expect(nose.red < 255)
   }
 
   @Test func brighterSkinKeepsItsRedness() async throws {
@@ -132,14 +150,15 @@ struct BrightToneTests {
     #expect(vivid.red > dimmer.red + rounding)
   }
 
-  @Test func classicIgnoresTheFaceAndLipAreas() async throws {
+  @Test func classicIgnoresTheAreasOfTheTone() async throws {
     let photo = try noisyImage(width: 48, height: 64)
     let half = try halfMask(width: 48, height: 64)
 
     let plain = try await ClassicCorrector()
       .render(photo, mask: SkinMask(image: half), recipe: .standard)
     let withAreas = try await ClassicCorrector()
-      .render(photo, mask: SkinMask(image: half, face: half, lips: half), recipe: .standard)
+      .render(
+        photo, mask: SkinMask(image: half, face: half, lips: half, nose: half), recipe: .standard)
 
     #expect(try rgbaPixels(of: withAreas) == rgbaPixels(of: plain))
   }

@@ -61,11 +61,13 @@ nonisolated enum CorrectionMethod: String, CaseIterable, Sendable {
 /// It may be smaller than the photo; the corrector stretches it to the photo's size.
 nonisolated struct SkinMask: Sendable {
   let image: CGImage
-  /// Weight of the whole face and skin, with the eyes, brows and lips that `image` leaves out,
-  /// so light on a face leaves no dark rings around them. `nil` means no extra light on the face.
+  /// Weight of the extra light on faces and skin, lips included. It fades out slowly toward eyes,
+  /// brows and hair, so they keep their depth without dark rings. `nil` means no extra light.
   var face: CGImage?
   /// Weight of the lips, without the opening between them. `nil` means no lip colour.
   var lips: CGImage?
+  /// Weight of the highlight along the bridge of the nose and on its tip. `nil` means none.
+  var nose: CGImage?
 }
 
 // Correction/SkinMask/SkinMaskProvider.swift
@@ -99,13 +101,13 @@ nonisolated final class CorrectionPipeline: Sendable {
 ## 누가 무엇을 정하나
 | 판단 | 주인 |
 |---|---|
-| 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술), 입술과 입 안 윤곽 | `SkinMask/SkinRegion.swift` 상수 |
-| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게 | `SkinMask/SkinMaskBuilder.swift` |
+| 피부로 볼 분할 카테고리, 뺄 랜드마크(눈, 눈썹, 입술), 입술과 입 안 윤곽, 콧대와 코끝 | `SkinMask/SkinRegion.swift` 상수 |
+| MediaPipe 결과 → `SkinMask` 변환, 가장자리 부드럽게, 얼굴 빛이 옅어지는 넓이, 콧대 하이라이트의 폭 | `SkinMask/SkinMaskBuilder.swift` |
 | 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
 | 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
 | classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 여섯 값) | `Classic/ClassicRecipe.swift`의 `bright` |
-| 스무딩·음영·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 윤곽은 마스크 안) | `Classic/`의 Metal 셰이더 |
+| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 일곱 값) | `Classic/ClassicRecipe.swift`의 `bright` |
+| 스무딩·음영·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 콧대 하이라이트는 `nose`, 윤곽은 마스크 안) | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
@@ -125,14 +127,22 @@ nonisolated final class CorrectionPipeline: Sendable {
 ## bright의 톤 (2026-12-21)
 
 - `tone`이 있는 레시피만 마지막에 `averageNearbySkin`과 `applyTone`을 돈다. `applyTone`의 순서는 빛(그림자 올리기와
-  얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기다. classic은
-  `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheFaceAndLipAreas`).
+  얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기, 콧대 하이라이트다. classic은
+  `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheAreasOfTheTone`).
 - 그림자 올리기는 세 채널에 같은 비율을 곱하고, 얼굴 빛은 세 채널에 같은 값을 더한다. 목표 사진에서 배경과 옷은 색
   비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가
   낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
 - 두 단계 모두 가장 밝은 채널이 흰색에 가까울수록 0으로 줄어 하이라이트와 진한 색이 뭉치지 않는다. 이 보장은 값이 1
   이하일 때만 맞다(`highlightsOnFairSkinStayApart`, `vividColorsOfTheWholePictureStayApart`).
-- 얼굴 빛은 눈, 눈썹, 입술까지 덮는 `face` 지도로 준다. 스무딩 마스크로 주면 눈가에 어두운 테두리가 남는다.
+- 얼굴 빛은 `face` 지도로 준다. 피부에서 눈과 눈썹을 빼고 넓게 흐린 것이라(얼굴 긴 변의 0.13배) 눈, 눈썹, 머리카락에
+  가까울수록 옅다(2026-12-23). 전에는 얼굴 전체에 고르게 줬는데 눈썹이 목표보다 19, 눈두덩이 15, 이마가 10 밝았고
+  지금은 1, −3, 5다. 목표가 준 빛을 거꾸로 풀어 보니 볼과 턱은 우리와 같고 이마는 0.6배, 눈썹과 눈은 0.3배쯤이었다.
+  스무딩 마스크로 주면 경계가 급해서 눈가에 어두운 테두리가 남는다(`portraitFaceLightFadesWithoutAStep`,
+  `faceLightFollowsItsOwnWeightAndNotTheSmoothing`). 흐림의 넓이는 사진에서 가장 큰 얼굴에 맞추므로, 함께 찍힌 훨씬
+  작은 얼굴은 빛을 덜 받는다.
+- 콧대 하이라이트(2026-12-23): 사용자가 목표 사진의 콧대가 "더 선명"하다고 한 가장 큰 이유다. 목표에서 우리 결과를
+  빼면 콧대를 따라 흰 줄이, 코끝에 둥근 점이 남는다. `nose` 지도를 얼굴 랜드마크로 그리고, 흰색 쪽으로 조금 옮긴다
+  (코끝 17%, 콧대는 그 절반). 음영을 되돌리는 값을 키우는 것으로는 줄의 흰색이 나오지 않고 볼과 턱까지 진해진다.
 - 윤곽(2026-12-22): 사용자가 색은 "괜찮은데" 콧대가 "희미해진 느낌"이라고 했다. 원인은 둘이라 두 곳에서 되돌린다.
   - 스무딩이 콧대 옆 경계를 편다. `shadingAmount`는 고운 결보다 넓은 음영을 밝기로만 되돌린다. 색까지 되돌리거나
     스무딩 반경을 줄이면 볼의 붉은 얼룩이 살아난다(`shadingLeavesBlotchesOfColorEvenedOut`).
@@ -149,13 +159,17 @@ nonisolated final class CorrectionPipeline: Sendable {
   스무딩 마스크로 무게를 줘서 머리카락 옆에 밝은 선이 생기지 않는다(`skinBesideHairGetsNoOutline`). 주변과의 차이는
   20%까지만 보고(콧구멍, `darkSpotsOnSkinStayReadable`), 밝은 쪽은 흰색에 가까우면 줄인다
   (`highlightsOnANoseStayApart`).
-- `face`, `lips` 지도는 작은 텍스처로 넘기고 GPU가 늘린다. 스무딩 마스크처럼 CPU에서 사진 크기로 그리지 않는다.
+- `face`, `lips`, `nose` 지도는 작은 텍스처로 넘기고 GPU가 늘린다. 스무딩 마스크처럼 CPU에서 사진 크기로 그리지 않는다.
 - 값은 사용자가 준 실내 셀카 한 쌍(classic 결과와 목표 사진)의 부위별 평균색에 맞췄다. classic 결과에서 미백과 혈색을
   거꾸로 풀어 원본을 추정하고, 앱의 실제 bright 결과가 피부, 입술, 배경에서 목표와 채널마다 6(0~255) 안에 드는 것을
-  봤다. 머리카락은 목표보다 8~12 밝다. 두 사진은 잇달아 찍은 다른 컷이라 픽셀 단위로는 비교하지 못했다.
+  봤다. 머리카락은 목표보다 8~12 밝다(어두운 부분은 같고, 빛이 비친 가닥이 밝다). 두 사진은 잇달아 찍은 다른 컷이라 픽셀 단위로는 비교하지 못했다.
 - 윤곽 값은 같은 사진에서 classic의 스무딩까지 거꾸로 푼 원본으로 맞췄다. 스무딩을 풀지 않고 비교하면 두 번 뭉개진
   결과를 보게 된다(2026-12-21에 그렇게 비교했다). 푸는 방법은 원본이 있는 CC0 인물 사진에서 결의 세기가 원본의
   98~107%로 돌아오는 것으로 확인했다.
+- 눈, 눈썹, 코를 비교할 때는 두 얼굴을 랜드마크로 겹친 뒤 어긋남을 먼저 잰다. 2026-12-23에 이미 겹친 그림을 한 번 더
+  옮겨 10픽셀(폭 1152 기준) 어긋난 채로 쟀고, 눈 위아래에 없는 차이가 나왔다.
+- 목표와 아직 다른 것(2026-12-23): 턱은 목표보다 9 어둡고, 볼의 모공은 더 보인다. 목표는 턱이 약 4% 좁고 눈이 약 5%
+  큰데, 얼굴형 보정은 2단계라 넣지 않았다(PRODUCT.md).
 - 그 사진과 결과물은 저장소에 없고, 넣지 않는다(사용자 지시).
 
 ## MediaPipe와 Metal 구현

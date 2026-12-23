@@ -39,7 +39,7 @@ nonisolated struct ClassicRecipe: Sendable {
     shadingAmount: 0.3, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
     tone: Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
-      lipDepth: 0.19))
+      lipDepth: 0.19, noseLight: 0.17))
 }
 
 extension ClassicRecipe {
@@ -48,7 +48,7 @@ extension ClassicRecipe {
   nonisolated struct Tone: Sendable {
     /// How much dark parts of the whole picture are brightened, colour kept.
     let shadowLift: Float
-    /// Extra light on faces and skin, eyes and lips included, strongest on lit midtones.
+    /// Extra light on faces and skin, strongest on lit midtones, where the mask's `face` is set.
     let faceLight: Float
     /// Share of the light and shade on skin given back after the two lights above flattened it,
     /// so a nose or a jaw keeps its shape.
@@ -60,5 +60,7 @@ extension ClassicRecipe {
     let coolness: Float
     /// How far lips move away from gray toward their own red.
     let lipDepth: Float
+    /// How far the highlight on a nose moves toward white where it is strongest, on the tip.
+    let noseLight: Float
   }
 }
