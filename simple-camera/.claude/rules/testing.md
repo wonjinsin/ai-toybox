@@ -51,7 +51,7 @@ paths:
 - `CompareSetExport`는 확인이 아니라 비교 세트와 카메라 방식 예시 그림을 만드는 도구다. `COMPARE_SET_DIR`가
   있을 때만 돈다(`scripts/export-compare-set.sh`, `scripts/make-method-samples.sh`). 실제 모델을 쓰지만 위 표의 통합 테스트로 세지 않는다.
 - Metal 단계 테스트는 레시피의 다른 단계를 0으로 두고 한 단계씩 본다. 피부 단계가 마스크 밖을
-  건드리지 않는다는 테스트는 샤픈을 0, 톤을 `nil`로 둔다. 그 둘만 일부러 마스크 밖을 바꾸기 때문이다.
+  건드리지 않는다는 테스트는 샤픈을 0, 톤과 얼굴형을 `nil`로 둔다. 그 셋만 일부러 마스크 밖을 바꾸기 때문이다.
   값까지 포함한 결과가 기준인 테스트(`BrightToneTests`, `ShadingTests`의 bright 테스트, 실제 피부색 테스트)는 앱의 레시피를 그대로 돌린다.
 
 ```swift

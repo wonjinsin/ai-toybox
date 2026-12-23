@@ -4,8 +4,8 @@ import simd
 /// from the top-left, because fractions of width and height would bend a tilted face.
 nonisolated struct FaceWarp {
   /// Grid points along the longer side of the picture. The offsets change slowly, so the GPU can
-  /// fill in what lies between.
-  private static let gridPoints = 96
+  /// fill in what lies between, even on the eyes of a face a tenth of the picture's side wide.
+  private static let gridPoints = 192
 
   private let faces: [Face]
   private let shape: ClassicRecipe.Shape
@@ -47,7 +47,7 @@ nonisolated struct FaceWarp {
   }
 
   /// Points away from the middle of the face: what was further out moves in. It grows from the
-  /// middle to the edge of the face and from the brows to the jaw, and fades out beside the face
+  /// middle to the edge of the face and from the forehead to the jaw, and fades out beside the face
   /// and below the chin.
   private func jawOffset(at point: SIMD2<Double>, on face: Face) -> SIMD2<Double> {
     let fromChin = point - face.chin
@@ -78,16 +78,13 @@ nonisolated struct FaceWarp {
   }
 }
 
-extension ClassicRecipe {
-  /// How this recipe moves the pixels of a picture. `nil` when it changes no shape or there is no
-  /// face.
-  nonisolated func warp(of mask: SkinMask?, width: Int, height: Int) -> FaceWarp? {
-    guard let shape, let faces = mask?.faceShapes, !faces.isEmpty else { return nil }
-    return FaceWarp(faces: faces, shape: shape, width: width, height: height)
-  }
-}
-
 extension FaceWarp {
+  /// How far a side of the outline reaches out from the middle of the face at one place along it.
+  nonisolated private struct Edge {
+    let reach: Double
+    let down: Double
+  }
+
   /// One face in pixels, with its own directions: `down` runs from the forehead to the chin and
   /// `across` from its left edge to its right one.
   nonisolated private struct Face {
@@ -96,9 +93,8 @@ extension FaceWarp {
     let across: SIMD2<Double>
     let eyesToChin: Double
     let halfWidth: Double
-    /// How far the outline reaches out from the middle, and at which place along `down`.
-    let left: [(reach: Double, down: Double)]
-    let right: [(reach: Double, down: Double)]
+    let left: [Edge]
+    let right: [Edge]
     let eyes: [(middle: SIMD2<Double>, width: Double)]
 
     /// `nil` when the points leave no room for a face, as when it is seen from above.
@@ -119,10 +115,10 @@ extension FaceWarp {
       let eyesToChin = dot(chin - middleOfEyes, down)
       let across = SIMD2(down.y, -down.x)
       func reaches(_ points: [SIMD2<Double>], toward direction: SIMD2<Double>)
-        -> [(reach: Double, down: Double)]
+        -> [Edge]
       {
         // On a face turned far away the hidden edge crosses the middle. It then has no reach.
-        points.map { (max(0, dot($0 - chin, direction)), dot($0 - chin, down)) }
+        points.map { Edge(reach: max(0, dot($0 - chin, direction)), down: dot($0 - chin, down)) }
       }
       left = reaches(leftPoints, toward: -across)
       right = reaches(rightPoints, toward: across)
@@ -136,7 +132,7 @@ extension FaceWarp {
     }
 
     /// How far a side of the outline reaches out at this place along `down`, 0 above the forehead.
-    static func reach(of side: [(reach: Double, down: Double)], down: Double) -> Double {
+    static func reach(of side: [Edge], down: Double) -> Double {
       guard let next = side.firstIndex(where: { $0.down >= down }), next > 0 else { return 0 }
       let (above, below) = (side[next - 1], side[next])
       let share = (down - above.down) / (below.down - above.down)

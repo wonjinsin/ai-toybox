@@ -131,7 +131,7 @@ nonisolated final class CorrectionPipeline: Sendable {
 
 ## bright의 톤 (2026-12-21)
 
-- `tone`이 있는 레시피만 마지막에 `averageNearbySkin`과 `applyTone`을 돈다. `applyTone`의 순서는 빛(그림자 올리기와
+- `tone`이 있는 레시피만 피부 단계 뒤에 `averageNearbySkin`과 `applyTone`을 돈다. `applyTone`의 순서는 빛(그림자 올리기와
   얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기, 콧대 하이라이트다. classic은
   `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheAreasOfTheTone`).
 - 그림자 올리기는 세 채널에 같은 비율을 곱하고, 얼굴 빛은 세 채널에 같은 값을 더한다. 목표 사진에서 배경과 옷은 색
@@ -193,9 +193,10 @@ nonisolated final class CorrectionPipeline: Sendable {
 - 사용자 결정이다("넣어줘"). 레시피의 `shape`가 있을 때만 맨 마지막에 `movePixels`가 돈다. classic과 얼굴 없는 사진은 이
   단계를 거치지 않는다(`pictureWithoutAFaceOrAShapeKeepsItsBytes`). 톤 뒤에 두므로 마스크와 지도는 원래 자리 그대로 쓴다.
 - 턱선은 3.3% 좁히고 눈은 가운데에서 6% 키운다. 두 사진의 랜드마크 거리로 맞췄고, 앱 코드로 계산한 광대·볼·턱의 폭과
-  눈의 크기가 목표와 1% 안이다. 안쪽 눈꼬리 사이는 목표보다 2% 좁다(눈을 가운데에서 키우기 때문).
-- 옮기는 양은 `FaceWarp`가 긴 변 96칸 격자에 순수 Swift로 계산하고, GPU는 격자를 늘려 읽는다. 얼굴 수와 상관없이
-  셰이더 비용이 같고, 접힘을 GPU 없이 확인할 수 있다(`pictureNeverFolds`: 기울인 얼굴, 돌린 얼굴, 나란한 얼굴, 잘린 얼굴).
+  눈의 크기가 목표와 1% 안이다. 가운데로 갈수록 덜 움직여서 입은 1.3%, 콧방울은 0.7%만 좁아진다(`mouthMovesMuchLessThanTheJaw`). 안쪽 눈꼬리 사이는 목표보다 2% 좁다(눈을 가운데에서 키우기 때문).
+- 옮기는 양은 `FaceWarp`가 긴 변에 점 192개를 놓은 격자에 순수 Swift로 계산하고, GPU는 격자를 늘려 읽는다. 얼굴 수와 상관없이
+  셰이더 비용이 같다. 점이 96개면 폭 4032 사진의 400픽셀짜리 얼굴에서 눈이 0.7픽셀 어긋나 두 배로 늘렸다
+  (`gridFollowsTheEyesOfASmallFace`). 이보다 더 작은 얼굴은 눈이 덜 커진다. 접힘은 GPU 없이 확인한다(`pictureNeverFolds`: 기울인 얼굴, 돌린 얼굴, 나란한 얼굴, 잘린 얼굴).
 - 픽셀 계산은 비율이 아니라 픽셀 좌표로 한다. 폭과 높이의 비율 그대로 재면 기울인 얼굴이 찌그러진다.
 - 가장자리 처리 세 가지: 많이 돌린 얼굴에서 가려진 쪽 윤곽이 가운데를 넘어가면 그쪽은 움직이지 않는다. 턱 끝에서는
   윤곽을 끝까지 따라가지 않고 폭을 고정해 천천히 없앤다(바로 아래 옷깃이 급하게 휘지 않게). 사진 가장자리에서는 가져올

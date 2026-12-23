@@ -13,6 +13,11 @@ struct FaceWarpTests {
   /// Stronger than bright, so moves of a few pixels show in 8-bit pictures.
   nonisolated private static let strong = ClassicRecipe.Shape(jawSlimming: 0.1, eyeGrowth: 0.15)
 
+  /// Pixels an edge may be off without showing.
+  private let visibleShift = 0.5
+  /// How far off a place read back from an 8-bit colour may be, in pixels. Rounding costs half.
+  private let placeTolerance = 0.75
+
   private func warp(_ faces: [FaceShape], _ shape: ClassicRecipe.Shape = strong) -> FaceWarp {
     FaceWarp(faces: faces, shape: shape, width: Self.width, height: Self.height)
   }
@@ -29,6 +34,22 @@ struct FaceWarpTests {
     #expect(left.x < -0.7 * moved && left.x > -1.1 * moved)
     #expect(abs(left.x + right.x) < 0.01)
     #expect(abs(left.y) < 0.01 && abs(right.y) < 0.01)
+  }
+
+  @Test func onlyBrightChangesTheShapeOfFaces() {
+    #expect(ClassicRecipe.standard.shape == nil)
+    #expect(ClassicRecipe.bright.shape != nil)
+  }
+
+  /// A mouth that narrowed as much as the jaw would look pinched.
+  @Test func mouthMovesMuchLessThanTheJaw() {
+    let warp = warp([Self.face])
+    let halfWidth = 60 * (1 - pow(35 / 74.4, 2)).squareRoot()
+
+    let corner = warp.offset(at: SIMD2(120 + 0.4 * halfWidth, 195)).x
+    let jaw = warp.offset(at: SIMD2(120 + 0.92 * halfWidth, 195)).x
+
+    #expect(corner > 0 && corner < 0.25 * jaw)
   }
 
   @Test func middleOfTheFaceStays() {
@@ -55,7 +76,7 @@ struct FaceWarpTests {
   @Test func pixelsFarFromTheFaceStay() {
     let warp = warp([Self.face])
 
-    for point in [SIMD2(4.0, 160), SIMD2(236, 160), SIMD2(120, 20), SIMD2(120, 312)] {
+    for point in [SIMD2(4.0, 160), SIMD2(236, 160), SIMD2(120, 20), SIMD2(150, 300)] {
       #expect(warp.offset(at: point) == .zero, "at \(point)")
     }
   }
@@ -103,6 +124,34 @@ struct FaceWarpTests {
     }
   }
 
+  /// Eyes of a small face in a large photo lie between few grid points.
+  @Test func gridFollowsTheEyesOfASmallFace() {
+    let (width, height) = (3024, 4032)
+    let face = drawnFace(centeredAt: 1500, 2000, faceWidth: 400, width: width, height: height)
+    let warp = FaceWarp(
+      faces: [face], shape: ClassicRecipe.Shape(jawSlimming: 0.033, eyeGrowth: 0.06), width: width,
+      height: height)
+    let grid = warp.grid()
+
+    var farthest = 0.0
+    for y in stride(from: 1880.0, to: 2080, by: 4) {
+      for x in stride(from: 1300.0, to: 1700, by: 4) {
+        let column = x / Double(width) * Double(grid.columns - 1)
+        let row = y / Double(height) * Double(grid.rows - 1)
+        func offset(_ right: Int, _ below: Int) -> SIMD2<Double> {
+          let offset = grid.offsets[(Int(row) + below) * grid.columns + Int(column) + right]
+          return SIMD2(Double(offset.x), Double(offset.y))
+        }
+        let (across, down) = (column.rounded(.down), row.rounded(.down))
+        let above = simd_mix(offset(0, 0), offset(1, 0), SIMD2(repeating: column - across))
+        let below = simd_mix(offset(0, 1), offset(1, 1), SIMD2(repeating: column - across))
+        let between = simd_mix(above, below, SIMD2(repeating: row - down))
+        farthest = max(farthest, distance(between, warp.offset(at: SIMD2(x, y))))
+      }
+    }
+    #expect(farthest < visibleShift)
+  }
+
   // MARK: On the GPU
 
   /// Leaves colours alone, so only moved pixels change.
@@ -123,28 +172,31 @@ struct FaceWarpTests {
   }
 
   /// Red counts columns and green counts rows, so every pixel tells where it came from. A tilted
-  /// face would give away a picture moved upside down or mirrored.
+  /// face would give away a picture moved upside down or mirrored. Rows start late enough for 8
+  /// bits to count past the face.
   @Test func renderedPixelsComeFromWhereTheWarpSays() async throws {
     let face = drawnFace(
       centeredAt: 130, 150, faceWidth: 110, tilt: 0.4, width: Self.width, height: Self.height)
+    let firstRow = 40
     let photo = try patternImage(width: Self.width, height: Self.height) { x, y in
-      SIMD3(Double(x) / 255, Double(y) / 2 / 255, 0.5)
+      SIMD3(Double(x) / 255, Double(min(max(y - firstRow, 0), 255)) / 255, 0.5)
     }
 
     let pixels = try await render(photo, faces: [face])
 
     let warp = warp([face])
     var farthest = 0.0
-    for y in 0..<Self.height {
-      for x in 0..<Self.width {
+    for y in (firstRow + 10)..<(firstRow + 240) {
+      for x in 3..<(Self.width - 3) {
         let source =
           SIMD2(Double(x), Double(y)) + warp.offset(at: SIMD2(x: Double(x), y: Double(y)))
         let index = (y * Self.width + x) * 4
-        let off = SIMD2(Double(pixels[index]) - source.x, Double(pixels[index + 1]) * 2 - source.y)
+        let off = SIMD2(
+          Double(pixels[index]) - source.x, Double(pixels[index + 1]) + Double(firstRow) - source.y)
         farthest = max(farthest, abs(off.x), abs(off.y))
       }
     }
-    #expect(farthest < 2.5)  // Rounding rows to half their number already costs 1.
+    #expect(farthest < placeTolerance)
   }
 
   @Test func pictureWithoutAFaceOrAShapeKeepsItsBytes() async throws {

@@ -33,8 +33,8 @@ nonisolated struct ClassicRecipe: Sendable {
     shadingAmount: 0, whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4, tone: nil)
 
   /// Airy and clear: classic's smoothing with some shading laid back, and the skin tone stages
-  /// replaced by `tone`. Tuned against the colours and the shading of a nose measured in a photo
-  /// the user picked as the goal.
+  /// replaced by `tone`. Tuned against the colours, the shading of a nose and the outline of a face
+  /// measured in a photo the user picked as the goal.
   static let bright = ClassicRecipe(
     smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
     detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
@@ -46,6 +46,13 @@ nonisolated struct ClassicRecipe: Sendable {
 }
 
 extension ClassicRecipe {
+  /// How this recipe moves the pixels of a picture. `nil` when it changes no shape or there is no
+  /// face.
+  nonisolated func warp(of mask: SkinMask?, width: Int, height: Int) -> FaceWarp? {
+    guard let shape, let faces = mask?.faceShapes, !faces.isEmpty else { return nil }
+    return FaceWarp(faces: faces, shape: shape, width: width, height: height)
+  }
+
   /// Each amount is 0 for no effect. `shadowLift`, `faceLight` and `noseLight` must be at most 1,
   /// which keeps highlights from clipping.
   nonisolated struct Tone: Sendable {

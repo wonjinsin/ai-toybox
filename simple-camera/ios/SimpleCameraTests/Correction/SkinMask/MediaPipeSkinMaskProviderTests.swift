@@ -258,6 +258,9 @@ struct MediaPipeSkinMaskProviderTests {
     for (eye, (x, y)) in zip(face.eyes, Portrait.eyes) {
       let center = eye.reduce(.zero, +) / Double(eye.count)
       #expect(abs(center.x - x) < 0.03 && abs(center.y - y) < 0.03, "eye at \(center)")
+      // Corners come first and lids after them, so the first two lie further apart.
+      #expect(abs(eye[0].x - eye[1].x) > 3 * abs(eye[2].x - eye[3].x))
+      #expect(abs(eye[0].y - eye[1].y) < abs(eye[2].y - eye[3].y))
     }
   }
 
