@@ -15,8 +15,9 @@ nonisolated enum SkinMaskBuilder {
   /// Skin confidence at or below this counts as none. The segmenter leaves a few percent
   /// everywhere, and a weight above zero would let the corrector touch the background.
   private static let confidenceFloor: Float = 0.1
-  /// How far past their outline eyes and brows get no light, how slowly the light fades toward
-  /// them, and the sizes of the nose highlight, all as fractions of the face's longer side.
+  /// How far past their outline eyes and brows are left out of the light, the blur that then makes
+  /// the light fade toward them, and the sizes and blur of the nose highlight. All are fractions of
+  /// a face's longer side, and the blurs go by the largest face.
   private static let lightMargin = 0.022
   private static let lightFadeRadius = 0.13
   private static let noseBridgeWidth = 0.033

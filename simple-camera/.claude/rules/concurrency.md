@@ -144,7 +144,8 @@ paths:
   넣지 않았다. 이때 늘어난 얼굴·입술 지도 두 장은 식었을 때 약 1ms다. 이 표 뒤에 콧대 지도 한 장이 더 늘었고(모든 방식), 얼굴 지도를
   넓게 흐린다. 그 뒤로 다시 재니(2026-12-23 저녁, `42d7d03`, `Fair`까지) bright 28.2/s, classic 27.6·28.1/s이고,
   `build live mask`는 5.7~6.8ms로 약 2ms 늘었다. 설치 직후 첫 기록만 18.9/s였다. 카메라가 프레임을 55ms마다 보냈고
-  처리 시간은 짧았다. 이유는 모른다. 설치한 뒤 첫 실행은 버리고 잰다. 속도를 비교할 때는 `Thermal State`를 함께 기록하고, 6분쯤
+  처리 시간은 짧았다. 이유는 모른다. 설치한 뒤 첫 실행은 버리고 잰다. `27f2252`는 `Nominal`에서 한 번씩 재서
+  bright 28.3/s, classic 25.2/s이고 `build live mask`는 6.0ms, 7.5ms다. 속도를 비교할 때는 `Thermal State`를 함께 기록하고, 6분쯤
   식힌 뒤 순서를 바꿔 잰다.
 - 기록은 `xctrace record --instrument 'Points of Interest' --instrument 'Thermal State' --attach SimpleCamera`로 한다. 12초 기록이 26초에 끝났다.
   `Time Profiler`를 `--all-processes`로 함께 켜면 6분이 지나도 저장이 끝나지 않았다.

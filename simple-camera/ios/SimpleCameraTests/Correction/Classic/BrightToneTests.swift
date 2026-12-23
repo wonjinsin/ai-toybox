@@ -109,8 +109,8 @@ struct BrightToneTests {
     #expect(nose.red < 255)
   }
 
-  /// Shine adds about the same light to any skin. More than that on dark skin looks like chalk.
-  @Test func noseHighlightAddsNoMoreLightToDarkSkin() async throws {
+  /// Dark skin has more room toward white, and a highlight that used all of it looks like chalk.
+  @Test func noseHighlightOnDarkSkinIsAboutAsStrongAsOnACheek() async throws {
     let dark = (0.35, 0.22, 0.16)
     func highlight(on color: (Double, Double, Double)) async throws -> Double {
       try await brighten(color, as: .nose).after.luma

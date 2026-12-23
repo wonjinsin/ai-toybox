@@ -144,8 +144,8 @@ static float3 coolDown(float3 rgb, float amount) {
   return rgb + float3(0.0, 0.0, amount * min(10.0 * luma * (1.0 - luma), 1.0));
 }
 
-// Moves a nose toward white, like shine on skin. Shine adds about the same light to any skin;
-// without the luma, dark skin would get more and the tip would look like chalk.
+// Moves a nose toward white, like shine on skin. Dark skin has more room toward white, so without
+// the luma it would get far more light than fair skin and the tip would look like chalk.
 static float3 addShine(float3 rgb, float amount) {
   return mix(rgb, 1.0, amount * dot(rgb, kLumaWeights));
 }

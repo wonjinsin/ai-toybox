@@ -64,11 +64,15 @@ struct MediaPipeSkinMaskProviderTests {
     }
   }
 
-  /// Eyes keep their depth, while cheeks and lips are lit.
-  @Test func portraitFaceLightIsWeakerOnTheEyes() async throws {
+  /// Eyes and brows keep their depth, while cheeks and lips are lit.
+  @Test func portraitFaceLightIsWeakerOnEyesAndBrows() async throws {
+    let photo = try fixturePhoto("portrait")
     let provider = MediaPipeSkinMaskProvider(bundle: .main)
+    let landmarks = try #require(
+      try MediaPipeTasks(bundle: .main).faceLandmarker
+        .detect(image: MPImage(cgImage: photo)).faceLandmarks.first)
 
-    let mask = try #require(try await provider.skinMask(for: try fixturePhoto("portrait")))
+    let mask = try #require(try await provider.skinMask(for: photo))
 
     let face = try #require(mask.face)
     let cheek = try maskValue(face, x: Portrait.cheek.0, y: Portrait.cheek.1)
@@ -76,6 +80,10 @@ struct MediaPipeSkinMaskProviderTests {
     #expect(try maskValue(face, x: Portrait.lips.0, y: Portrait.lips.1) >= skinWeight)
     for (x, y) in Portrait.eyes {
       #expect(try maskValue(face, x: x, y: y) < cheek / 2, "eye at \(x), \(y)")
+    }
+    for brow in [landmarks[105], landmarks[334]] {
+      let weight = try maskValue(face, x: Double(brow.x), y: Double(brow.y))
+      #expect(weight < cheek / 2, "brow at \(brow.x), \(brow.y)")
     }
     for (x, y) in Portrait.background {
       #expect(try maskValue(face, x: x, y: y) == 0, "background at \(x), \(y)")
@@ -90,13 +98,14 @@ struct MediaPipeSkinMaskProviderTests {
 
     let face = try #require(mask.face)
     let weights = try grayPixels(of: face).map(Int.init)
-    let (eye, cheek) = (Portrait.eyes[0], Portrait.cheek)
-    let column = Int(eye.0 * Double(face.width))
-    let rows = Int(eye.1 * Double(face.height))..<Int(cheek.1 * Double(face.height))
-    let steps = rows.map { row in
-      abs(weights[(row + 1) * face.width + column] - weights[row * face.width + column])
+    for eye in Portrait.eyes {
+      let column = Int(eye.0 * Double(face.width))
+      let rows = Int(eye.1 * Double(face.height))..<Int(Portrait.cheek.1 * Double(face.height))
+      let steps = rows.map { row in
+        abs(weights[(row + 1) * face.width + column] - weights[row * face.width + column])
+      }
+      #expect(try #require(steps.max()) <= smoothStep, "below the eye at \(eye.0), \(eye.1)")
     }
-    #expect(try #require(steps.max()) <= smoothStep)
   }
 
   /// Light that spills past the face would show as a glow around it.
