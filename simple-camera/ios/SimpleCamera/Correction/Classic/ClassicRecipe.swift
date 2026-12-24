@@ -21,8 +21,8 @@ nonisolated struct ClassicRecipe: Sendable {
   let rosinessAmount: Float
   /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
   let sharpenAmount: Float
-  /// Light and colour for the whole picture, after the stages above. `nil` skips this
-  /// stage, and callers then leave a picture without a face untouched.
+  /// Light and colour for the whole picture, after the stages above. `nil` adds none, and callers
+  /// then leave a picture without a face untouched.
   let tone: Tone?
   /// How far the highlight on a nose moves toward white, as a share of how bright the skin is
   /// there. The tip gets the most. At most 1, which keeps highlights from clipping.
@@ -30,22 +30,26 @@ nonisolated struct ClassicRecipe: Sendable {
   /// How faces change shape, after everything else. `nil` leaves every pixel in its place.
   var shape: Shape?
 
-  /// The classic look. Tuned by eye on one portrait; the comparison set has the last word.
+  /// The classic look: the colours of the picture, with skin a little brighter and rosier. Those
+  /// two and the smoothing were tuned by eye on one portrait; the comparison set has the last word.
+  /// The shading, the highlight on the nose and the shape were tuned for `bright`, against a photo
+  /// the user picked as the goal.
   static let standard = ClassicRecipe(
     smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
-    shadingAmount: 0, whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0.4, tone: nil)
+    shadingAmount: 0.3, whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0, tone: nil,
+    noseLight: 0.23, shape: Shape(jawSlimming: 0.033, eyeGrowth: 0.06))
 
-  /// Airy and clear: classic's smoothing with some shading laid back, and the skin tone stages
-  /// replaced by `tone`. Tuned against the colours, the shading of a nose and the outline of a face
-  /// measured in a photo the user picked as the goal.
+  /// Airy and clear: classic in other colours, with `tone` in place of the two skin tone stages.
+  /// The tone was tuned against the same photo.
   static let bright = ClassicRecipe(
     smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
     detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
-    shadingAmount: 0.3, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0,
+    shadingAmount: standard.shadingAmount, whiteningAmount: 0, rosinessAmount: 0,
+    sharpenAmount: standard.sharpenAmount,
     tone: Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
       lipDepth: 0.19),
-    noseLight: 0.23, shape: Shape(jawSlimming: 0.033, eyeGrowth: 0.06))
+    noseLight: standard.noseLight, shape: standard.shape)
 }
 
 extension ClassicRecipe {

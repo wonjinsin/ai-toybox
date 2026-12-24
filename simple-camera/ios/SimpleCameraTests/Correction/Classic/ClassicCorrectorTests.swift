@@ -141,6 +141,17 @@ struct ClassicCorrectorTests {
     #expect(luma(litAfter) - luma(shadedAfter) > luma(lit) * (1 - shade))
   }
 
+  /// Hair and background keep the sharpness they were shot with, in either method.
+  @Test func classicLeavesPixelsOutsideSkinAlone() async throws {
+    let photo = try noisyImage(width: width, height: height)
+    let nothing = try halfMask(width: width, height: height, skin: 0)
+
+    let result = try await ClassicCorrector()
+      .render(photo, mask: SkinMask(image: nothing), recipe: .standard)
+
+    #expect(try rgbaPixels(of: result) == rgbaPixels(of: photo))
+  }
+
   /// Highlights that all turn the same white look washed out.
   @Test func highlightsOnBrightSkinStayApart() async throws {
     let (red, green, blue) = (0.96, 0.82, 0.75)

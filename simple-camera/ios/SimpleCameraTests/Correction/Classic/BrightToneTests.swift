@@ -4,6 +4,7 @@ import Testing
 @testable import SimpleCamera
 
 /// The bright recipe on solid colours, 0...255 per channel, so each tone stage can be read off.
+/// The highlight on the nose is classic's too.
 struct BrightToneTests {
   private struct Color {
     let red: Double
@@ -34,9 +35,9 @@ struct BrightToneTests {
   private static let cheek = (0.76, 0.60, 0.53)
   private static let lip = (0.65, 0.42, 0.43)
 
-  private func brighten(_ color: (Double, Double, Double), as areas: Areas) async throws
-    -> (before: Color, after: Color)
-  {
+  private func brighten(
+    _ color: (Double, Double, Double), as areas: Areas, recipe: ClassicRecipe = .bright
+  ) async throws -> (before: Color, after: Color) {
     let photo = try solidImage(
       width: side, height: side, red: color.0, green: color.1, blue: color.2)
     func weight(_ isSet: Bool) throws -> CGImage {
@@ -45,7 +46,7 @@ struct BrightToneTests {
     let mask = SkinMask(
       image: try weight(areas.skin), face: try weight(areas.face), lips: try weight(areas.lips),
       nose: try weight(areas.nose))
-    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: .bright)
+    let result = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe)
     return (try color255(of: photo), try color255(of: result))
   }
 
@@ -93,28 +94,38 @@ struct BrightToneTests {
   }
 
   /// What makes a nose stand out: a highlight like shine on skin, lighter and closer to white.
-  @Test func noseHighlightIsLighterAndWhiterThanTheSkinAroundIt() async throws {
-    let skin = try await brighten(Self.cheek, as: .skin).after
-    let nose = try await brighten(Self.cheek, as: .nose).after
+  @Test(arguments: [CorrectionMethod.classic, .bright])
+  func noseHighlightIsLighterAndWhiterThanTheSkinAroundIt(
+    with method: CorrectionMethod
+  ) async throws {
+    let recipe = try #require(method.recipe)
+    let skin = try await brighten(Self.cheek, as: .skin, recipe: recipe).after
+    let nose = try await brighten(Self.cheek, as: .nose, recipe: recipe).after
 
     #expect(nose.luma > skin.luma + visibly)
     #expect(nose.red - nose.blue < skin.red - skin.blue - visibly)
   }
 
-  @Test func noseHighlightOnFairSkinShowsWithoutClipping() async throws {
-    let skin = try await brighten((0.96, 0.82, 0.75), as: .skin).after
-    let nose = try await brighten((0.96, 0.82, 0.75), as: .nose).after
+  @Test(arguments: [CorrectionMethod.classic, .bright])
+  func noseHighlightOnFairSkinShowsWithoutClipping(with method: CorrectionMethod) async throws {
+    let recipe = try #require(method.recipe)
+    let skin = try await brighten((0.96, 0.82, 0.75), as: .skin, recipe: recipe).after
+    let nose = try await brighten((0.96, 0.82, 0.75), as: .nose, recipe: recipe).after
 
     #expect(nose.luma > skin.luma + visibly)
     #expect(nose.red < 255)
   }
 
   /// Dark skin has more room toward white, and a highlight that used all of it looks like chalk.
-  @Test func noseHighlightOnDarkSkinIsAboutAsStrongAsOnACheek() async throws {
+  @Test(arguments: [CorrectionMethod.classic, .bright])
+  func noseHighlightOnDarkSkinIsAboutAsStrongAsOnACheek(
+    with method: CorrectionMethod
+  ) async throws {
+    let recipe = try #require(method.recipe)
     let dark = (0.35, 0.22, 0.16)
     func highlight(on color: (Double, Double, Double)) async throws -> Double {
-      try await brighten(color, as: .nose).after.luma
-        - brighten(color, as: .skin).after.luma
+      try await brighten(color, as: .nose, recipe: recipe).after.luma
+        - brighten(color, as: .skin, recipe: recipe).after.luma
     }
 
     let onDark = try await highlight(on: dark)
@@ -167,6 +178,7 @@ struct BrightToneTests {
     #expect(vivid.red > dimmer.red + rounding)
   }
 
+  /// Classic keeps its own colours: no extra light on faces and no redder lips.
   @Test func classicIgnoresTheAreasOfTheTone() async throws {
     let photo = try noisyImage(width: 48, height: 64)
     let half = try halfMask(width: 48, height: 64)
@@ -174,8 +186,7 @@ struct BrightToneTests {
     let plain = try await ClassicCorrector()
       .render(photo, mask: SkinMask(image: half), recipe: .standard)
     let withAreas = try await ClassicCorrector()
-      .render(
-        photo, mask: SkinMask(image: half, face: half, lips: half, nose: half), recipe: .standard)
+      .render(photo, mask: SkinMask(image: half, face: half, lips: half), recipe: .standard)
 
     #expect(try rgbaPixels(of: withAreas) == rgbaPixels(of: plain))
   }

@@ -41,22 +41,28 @@ struct ShadingTests {
     #expect(try contrast(of: result, in: redness) < contrast(of: photo, in: redness) * 0.5)
   }
 
+  @Test func classicLaysBackAsMuchShadingAsBright() {
+    #expect(ClassicRecipe.standard.shadingAmount == ClassicRecipe.bright.shadingAmount)
+  }
+
   /// The user saw a nose fade as the face got brighter. The brighter the skin, the more it fades.
-  @Test(arguments: [cheek, Color(0.70, 0.56, 0.50)])
-  func brightKeepsTheShapeOfANose(on skinTone: SIMD3<Double>) async throws {
+  @Test(arguments: [CorrectionMethod.classic, .bright], [cheek, Color(0.70, 0.56, 0.50)])
+  func noseKeepsItsShape(with method: CorrectionMethod, on skinTone: SIMD3<Double>) async throws {
     let photo = try waves(every: 24) { skinTone * (1 + 0.04 * $0) }
 
-    let result = try await render(photo, recipe: .bright)
+    let result = try await render(photo, recipe: try #require(method.recipe))
 
     #expect(try contrast(of: result, in: luma) > contrast(of: photo, in: luma) * clearlyShaped)
   }
 
   /// Smoothing takes almost half of this away, so it needs the shading laid back.
-  @Test(arguments: [cheek, Color(0.70, 0.56, 0.50)])
-  func brightKeepsTheEdgeOfANostrilWing(on skinTone: SIMD3<Double>) async throws {
+  @Test(arguments: [CorrectionMethod.classic, .bright], [cheek, Color(0.70, 0.56, 0.50)])
+  func nostrilWingKeepsItsEdge(
+    with method: CorrectionMethod, on skinTone: SIMD3<Double>
+  ) async throws {
     let photo = try waves(every: 12) { skinTone * (1 + 0.04 * $0) }
 
-    let result = try await render(photo, recipe: .bright)
+    let result = try await render(photo, recipe: try #require(method.recipe))
 
     #expect(try contrast(of: result, in: luma) > contrast(of: photo, in: luma) * clearlyEdged)
   }
