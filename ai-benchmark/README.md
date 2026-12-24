@@ -212,7 +212,9 @@ The installer changes only this repository's local `core.hooksPath`, stores priv
 
 When staged paths under `ai-benchmark/` change, pre-commit runs the previous hook first, then uses the **staged generator and collector** to build a catalog from the effective Git index. It supports partial staging, staged deletions, and alternate `GIT_INDEX_FILE` values; unstaged edits and untracked files do not enter the snapshot.
 
-The hook updates **only `ai-benchmark/gallery/data.js` in the index**, not the working-tree catalog. Regenerate locally when you want your preview to match working-tree edits. Generation failure stops the commit. Unresolved index entries, symlinks, and submodules inside the project are rejected. Unrelated commits skip generation; the hook never pushes or deploys.
+The hook includes **`ai-benchmark/gallery/data.js` in the same commit** and refreshes the working-tree catalog when it still matches the staged catalog. Unstaged catalog edits or deletions are preserved; regenerate locally when you want your preview to include unstaged source edits. Generation failure stops the commit. Unresolved index entries, symlinks, and submodules inside the project are rejected. Unrelated commits skip generation; the hook never pushes or deploys.
+
+With `git commit --only <paths>`, Git retains a separate staging index: the committed and working-tree catalogs are refreshed, but the retained index can still contain the previous catalog. Run `git add ai-benchmark/gallery/data.js` from the repository root before the next commit if that happens.
 
 ### GitHub Pages deployment
 
