@@ -77,8 +77,8 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
     }
   }
 
-  /// Asks for the light the preview shows. By default the camera merges several shots and
-  /// brightens faces, and the correction would then brighten them a second time.
+  /// Asks for the light the preview shows. With the default, an iPhone 13 saved faces brighter
+  /// than its preview frames, and `bright` then lit them a second time.
   static func photoSettings() -> AVCapturePhotoSettings {
     let settings = AVCapturePhotoSettings()
     settings.photoQualityPrioritization = .speed

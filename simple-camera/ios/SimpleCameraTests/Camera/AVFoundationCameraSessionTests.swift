@@ -29,8 +29,8 @@ struct AVFoundationCameraSessionTests {
     #expect(try await shown.next() === afterStop)
   }
 
-  /// With the default priority the camera brightens faces by itself, and the preview does not.
-  @Test func photosKeepTheLightOfThePreview() {
+  /// With the default priority an iPhone 13 saved faces brighter than its preview showed them.
+  @Test func photosAskForSpeed() {
     #expect(AVFoundationCameraSession.photoSettings().photoQualityPrioritization == .speed)
   }
 }
