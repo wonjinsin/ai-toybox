@@ -6,8 +6,8 @@ nonisolated struct ClassicRecipe: Sendable {
   let smoothingRadius: Double
   /// Local luma variance at which smoothing is half strength. Busier detail is kept.
   let smoothingEpsilon: Float
-  /// Radius of the fine detail texture and sharpening work on, as a fraction of the shorter
-  /// side, so pores are the same detail in a 2048 preview and a 12 MP save.
+  /// Radius of the fine detail texture works on, as a fraction of the shorter side, so pores are
+  /// the same detail in a 2048 preview and a 12 MP save.
   let detailRadius: Double
   /// Share of the fine detail laid back over smoothed skin, so pores survive.
   let textureAmount: Float
@@ -19,8 +19,6 @@ nonisolated struct ClassicRecipe: Sendable {
   let whiteningAmount: Float
   /// How much the red in skin is strengthened, at the same brightness.
   let rosinessAmount: Float
-  /// Unsharp-mask strength outside the skin mask, for eyes, brows and hair.
-  let sharpenAmount: Float
   /// Light and colour for the whole picture, after the stages above. `nil` adds none, and callers
   /// then leave a picture without a face untouched.
   let tone: Tone?
@@ -36,7 +34,7 @@ nonisolated struct ClassicRecipe: Sendable {
   /// the user picked as the goal.
   static let standard = ClassicRecipe(
     smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0.35,
-    shadingAmount: 0.3, whiteningAmount: 0.8, rosinessAmount: 0.08, sharpenAmount: 0, tone: nil,
+    shadingAmount: 0.3, whiteningAmount: 0.8, rosinessAmount: 0.08, tone: nil,
     noseLight: 0.23, shape: Shape(jawSlimming: 0.033, eyeGrowth: 0.06))
 
   /// Airy and clear: classic in other colours, with `tone` in place of the two skin tone stages.
@@ -45,7 +43,6 @@ nonisolated struct ClassicRecipe: Sendable {
     smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
     detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
     shadingAmount: standard.shadingAmount, whiteningAmount: 0, rosinessAmount: 0,
-    sharpenAmount: standard.sharpenAmount,
     tone: Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
       lipDepth: 0.19),

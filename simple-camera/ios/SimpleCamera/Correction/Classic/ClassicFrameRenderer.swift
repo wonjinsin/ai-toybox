@@ -57,9 +57,6 @@ nonisolated final class ClassicFrameRenderer {
       kernels.correctSkin,
       buffers: [buffers.photo, buffers.rowMeans, buffers.mask, buffers.corrected],
       params: &params)
-    try pass.run(
-      kernels.sharpenOutsideSkin, buffers: [buffers.photo, buffers.mask, buffers.corrected],
-      params: &params)
     try kernels.runTone(
       pass, on: buffers.corrected, mask: mask, skinWeight: buffers.mask, params: &params)
     var finished = buffers.corrected

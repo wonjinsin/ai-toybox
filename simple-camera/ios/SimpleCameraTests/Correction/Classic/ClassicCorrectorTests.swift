@@ -23,17 +23,16 @@ struct ClassicCorrectorTests {
   /// The standard smoothing with the later stages set as given, so each test sees one stage.
   private func recipe(
     texture: Float = 0, shading: Float = 0, whitening: Float = 0, rosiness: Float = 0,
-    sharpen: Float = 0, noseLight: Float = 0
+    noseLight: Float = 0
   ) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
-      shadingAmount: shading, whiteningAmount: whitening, rosinessAmount: rosiness,
-      sharpenAmount: sharpen, tone: nil, noseLight: noseLight)
+      shadingAmount: shading, whiteningAmount: whitening, rosinessAmount: rosiness, tone: nil,
+      noseLight: noseLight)
   }
 
-  /// Sharpening is the one stage meant to reach outside skin, so it is off here.
   @Test func skinStagesLeavePixelsOutsideTheMaskAlone() async throws {
     let photo = try fixturePhoto("portrait")
     let mask = SkinMask(image: try halfMask(width: photo.width, height: photo.height))
@@ -196,37 +195,6 @@ struct ClassicCorrectorTests {
     #expect(texturedVariance > smoothVariance * clearlyMoreDetail)
   }
 
-  @Test func outsideSkinGetsSharper() async throws {
-    let photo = try noisyImage(width: width, height: height)
-    let mask = SkinMask(image: try halfMask(width: width, height: height))
-
-    let result = try await ClassicCorrector()
-      .render(photo, mask: mask, recipe: recipe(sharpen: 0.5))
-
-    let outside = 2..<(width / 2 - 2)
-    let before = redVariance(try rgbaPixels(of: photo), width: width, columns: outside)
-    let after = redVariance(try rgbaPixels(of: result), width: width, columns: outside)
-    #expect(after > before * clearlyMoreDetail)
-  }
-
-  /// Half weight stands in for the real mask's soft edge and low-confidence skin.
-  @Test(arguments: [1.0, 0.5])
-  func sharpeningNeverReachesSkin(skinWeight: CGFloat) async throws {
-    let photo = try noisyImage(width: width, height: height)
-    let mask = SkinMask(image: try halfMask(width: width, height: height, skin: skinWeight))
-
-    let plain = try await ClassicCorrector().render(photo, mask: mask, recipe: recipe())
-    let sharpened = try await ClassicCorrector()
-      .render(photo, mask: mask, recipe: recipe(sharpen: 1))
-
-    let plainPixels = try rgbaPixels(of: plain)
-    let sharpenedPixels = try rgbaPixels(of: sharpened)
-    let skin = (width / 2 + 2)..<width
-    for index in plainPixels.indices where skin.contains((index / 4) % width) {
-      #expect(sharpenedPixels[index] == plainPixels[index])
-    }
-  }
-
   /// The highlight belongs to the shape of a face, so a recipe that keeps the colours of the
   /// picture may have it too.
   @Test func noseGetsItsHighlightWithoutATone() async throws {
@@ -269,7 +237,7 @@ struct ClassicCorrectorTests {
     let noSmoothing = ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius, smoothingEpsilon: 1e-9,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 1, shadingAmount: 0,
-      whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0, tone: nil)
+      whiteningAmount: 0, rosinessAmount: 0, tone: nil)
 
     let result = try await ClassicCorrector().render(photo, mask: mask, recipe: noSmoothing)
 
@@ -282,8 +250,8 @@ struct ClassicCorrectorTests {
     #expect(largestChange <= untouchedTolerance)
   }
 
-  /// Texture and sharpening work on a few pixels in a 12 MP save but one in a small photo,
-  /// so they touch the same detail at every size.
+  /// Texture works on a few pixels in a 12 MP save but one in a small photo, so it touches the
+  /// same detail at every size.
   @Test func fineDetailGrowsWithThePhoto() {
     let fraction = ClassicRecipe.standard.detailRadius
 

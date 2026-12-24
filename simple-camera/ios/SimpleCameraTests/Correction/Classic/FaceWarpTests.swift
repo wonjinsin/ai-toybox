@@ -161,8 +161,7 @@ struct FaceWarpTests {
   private func recipe(_ shape: ClassicRecipe.Shape?) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: 0.01, smoothingEpsilon: 0.002, detailRadius: 0.001, textureAmount: 0,
-      shadingAmount: 0, whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0, tone: nil,
-      shape: shape)
+      shadingAmount: 0, whiteningAmount: 0, rosinessAmount: 0, tone: nil, shape: shape)
   }
 
   private func render(

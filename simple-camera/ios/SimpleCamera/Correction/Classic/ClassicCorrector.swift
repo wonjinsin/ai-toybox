@@ -3,8 +3,8 @@ import Foundation
 import Metal
 
 /// Runs a recipe on the GPU: smoothing, shading, texture, whitening and rosiness where
-/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere, its
-/// highlight on noses and its shape on faces.
+/// the skin mask is set, then the recipe's tone everywhere, its highlight on noses and its shape
+/// on faces.
 nonisolated final class ClassicCorrector: Sendable {
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: Kernels?
@@ -43,9 +43,6 @@ nonisolated final class ClassicCorrector: Sendable {
     try pass.run(kernels.horizontal, buffers: [photoBuffer, rowMeans], params: &params)
     try pass.run(
       kernels.correctSkin, buffers: [photoBuffer, rowMeans, maskBuffer, correctedBuffer],
-      params: &params)
-    try pass.run(
-      kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
       params: &params)
     try kernels.runTone(
       pass, on: correctedBuffer, mask: mask, skinWeight: maskBuffer, params: &params)
@@ -141,7 +138,6 @@ extension ClassicCorrector {
     var shadingAmount: Float
     var whiteningAmount: Float
     var rosinessAmount: Float
-    var sharpenAmount: Float
     var shadowLift: Float
     var faceLight: Float
     var contour: Float
@@ -163,7 +159,6 @@ extension ClassicCorrector {
       shadingAmount = recipe.shadingAmount
       whiteningAmount = recipe.whiteningAmount
       rosinessAmount = recipe.rosinessAmount
-      sharpenAmount = recipe.sharpenAmount
       shadowLift = recipe.tone?.shadowLift ?? 0
       faceLight = recipe.tone?.faceLight ?? 0
       contour = recipe.tone?.contour ?? 0
@@ -181,7 +176,6 @@ extension ClassicCorrector {
     let queue: any MTLCommandQueue
     let horizontal: any MTLComputePipelineState
     let correctSkin: any MTLComputePipelineState
-    let sharpenOutsideSkin: any MTLComputePipelineState
     let averageNearbySkin: any MTLComputePipelineState
     let applyTone: any MTLComputePipelineState
     let movePixels: any MTLComputePipelineState
@@ -195,7 +189,6 @@ extension ClassicCorrector {
         let library = try? device.makeDefaultLibrary(bundle: Bundle(for: ClassicCorrector.self)),
         let horizontalFunction = library.makeFunction(name: "smoothHorizontal"),
         let skinFunction = library.makeFunction(name: "correctSkin"),
-        let sharpenFunction = library.makeFunction(name: "sharpenOutsideSkin"),
         let nearbyFunction = library.makeFunction(name: "averageNearbySkin"),
         let toneFunction = library.makeFunction(name: "applyTone"),
         let moveFunction = library.makeFunction(name: "movePixels"),
@@ -203,7 +196,6 @@ extension ClassicCorrector {
         let unpackFunction = library.makeFunction(name: "unpackFrame"),
         let horizontal = try? device.makeComputePipelineState(function: horizontalFunction),
         let correctSkin = try? device.makeComputePipelineState(function: skinFunction),
-        let sharpenOutsideSkin = try? device.makeComputePipelineState(function: sharpenFunction),
         let averageNearbySkin = try? device.makeComputePipelineState(function: nearbyFunction),
         let applyTone = try? device.makeComputePipelineState(function: toneFunction),
         let movePixels = try? device.makeComputePipelineState(function: moveFunction),
@@ -214,7 +206,6 @@ extension ClassicCorrector {
       self.queue = queue
       self.horizontal = horizontal
       self.correctSkin = correctSkin
-      self.sharpenOutsideSkin = sharpenOutsideSkin
       self.averageNearbySkin = averageNearbySkin
       self.applyTone = applyTone
       self.movePixels = movePixels

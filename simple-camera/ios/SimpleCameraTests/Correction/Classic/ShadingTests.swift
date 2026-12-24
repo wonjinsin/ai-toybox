@@ -113,7 +113,7 @@ struct ShadingTests {
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: 0, shadingAmount: 1,
-      whiteningAmount: 0, rosinessAmount: 0, sharpenAmount: 0, tone: nil)
+      whiteningAmount: 0, rosinessAmount: 0, tone: nil)
   }
 
   private func render(_ photo: CGImage, recipe: ClassicRecipe) async throws -> CGImage {
