@@ -16,12 +16,12 @@ nonisolated struct ClassicRecipe: Sendable {
   let shadingAmount: Float
   /// How much skin is brightened, colour kept: light parts more than shaded ones, fading out
   /// toward white. At most 1.
-  let whiteningAmount: Float
+  var whiteningAmount: Float
   /// How much the red in skin is strengthened, at the same brightness.
-  let rosinessAmount: Float
+  var rosinessAmount: Float
   /// Light and colour for the whole picture, after the stages above. `nil` adds none, and callers
   /// then leave a picture without a face untouched.
-  let tone: Tone?
+  var tone: Tone?
   /// How far the highlight on a nose moves toward white, as a share of how bright the skin is
   /// there. The tip gets the most. At most 1, which keeps highlights from clipping.
   var noseLight: Float = 0
@@ -39,14 +39,15 @@ nonisolated struct ClassicRecipe: Sendable {
 
   /// Airy and clear: classic in other colours, with `tone` in place of the two skin tone stages.
   /// The tone was tuned against the same photo.
-  static let bright = ClassicRecipe(
-    smoothingRadius: standard.smoothingRadius, smoothingEpsilon: standard.smoothingEpsilon,
-    detailRadius: standard.detailRadius, textureAmount: standard.textureAmount,
-    shadingAmount: standard.shadingAmount, whiteningAmount: 0, rosinessAmount: 0,
-    tone: Tone(
+  static let bright = {
+    var recipe = standard
+    recipe.whiteningAmount = 0
+    recipe.rosinessAmount = 0
+    recipe.tone = Tone(
       shadowLift: 0.8, faceLight: 0.95, contour: 0.6, contourRadius: 0.03, coolness: 0.02,
-      lipDepth: 0.19),
-    noseLight: standard.noseLight, shape: standard.shape)
+      lipDepth: 0.19)
+    return recipe
+  }()
 }
 
 extension ClassicRecipe {

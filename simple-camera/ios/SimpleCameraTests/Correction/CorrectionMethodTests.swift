@@ -12,6 +12,17 @@ struct CorrectionMethodTests {
     #expect(CorrectionMethod.allCases.filter { $0.recipe == nil } == [.off])
   }
 
+  /// The user wants the same shaping from both and only other colours.
+  @Test func classicShapesFacesAsBrightDoes() throws {
+    let (classic, bright) = (ClassicRecipe.standard, ClassicRecipe.bright)
+    let (classicShape, brightShape) = (try #require(classic.shape), try #require(bright.shape))
+
+    #expect(classic.shadingAmount > 0 && classic.shadingAmount == bright.shadingAmount)
+    #expect(classic.noseLight > 0 && classic.noseLight == bright.noseLight)
+    #expect(classicShape.jawSlimming == brightShape.jawSlimming)
+    #expect(classicShape.eyeGrowth == brightShape.eyeGrowth)
+  }
+
   @Test func classicIsTheDefault() {
     #expect(CorrectionMethod.defaultMethod == .classic)
   }

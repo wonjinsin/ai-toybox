@@ -132,8 +132,8 @@ nonisolated final class CorrectionPipeline: Sendable {
 ## classic과 bright는 색만 다르다 (2026-12-25)
 
 - 사용자 결정이다. classic의 색은 "그대로 하는데 나머지 보정 기능은 다 브라이트랑 똑같이" 해 달라고 했고, 그대로 둘 것이
-  무엇인지 묻자 "색깔(톤) 그대로"를 골랐다. 그래서 음영 되돌리기, 콧대 하이라이트, 얼굴형은 `standard`에 한 번만 적고 `bright`가
-  가져다 쓴다. 한쪽만 바꾸지 않는다. 다른 것은 색뿐이다. classic은 미백과 혈색, bright는 `tone`이다.
+  무엇인지 묻자 "색깔(톤) 그대로"를 골랐다. 그래서 음영 되돌리기, 콧대 하이라이트, 얼굴형은 `standard`에 한 번만 적는다. `bright`는
+  `standard`를 복사해 색만 바꾼다(미백과 혈색을 끄고 `tone`을 넣는다). 한쪽만 바꾸지 않는다(`classicShapesFacesAsBrightDoes`).
 - `contour`를 classic에 넣지 않은 것은 빠뜨린 것이 아니다. 그림자 올리기와 얼굴 빛이 누른 음영을 돌려주는 값이라, 두
   빛이 없으면 넣어도 결과가 같다.
 - 콧대 하이라이트는 `Tone` 밖에 있다. `tone`이 있으면 얼굴 없는 사진도 바꾸기 때문에(파이프라인), 그 안에 두면 classic이

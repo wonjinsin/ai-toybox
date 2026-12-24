@@ -36,14 +36,6 @@ struct FaceWarpTests {
     #expect(abs(left.y) < 0.01 && abs(right.y) < 0.01)
   }
 
-  @Test func classicChangesTheShapeOfFacesAsBrightDoes() throws {
-    let classic = try #require(ClassicRecipe.standard.shape)
-    let bright = try #require(ClassicRecipe.bright.shape)
-
-    #expect(classic.jawSlimming == bright.jawSlimming)
-    #expect(classic.eyeGrowth == bright.eyeGrowth)
-  }
-
   /// A mouth that narrowed as much as the jaw would look pinched.
   @Test func mouthMovesMuchLessThanTheJaw() {
     let warp = warp([Self.face])
