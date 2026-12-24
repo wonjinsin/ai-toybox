@@ -59,7 +59,6 @@ xcodebuild -exportArchive -archivePath build/SimpleCamera.xcarchive \
 
 카메라 화면의 방식 줄(없음, classic, bright)은 앱에 넣어 둔 고정 사진을 보여 준다
 (`SimpleCamera/Resources/MethodSamples/`, git에 넣는다). 레시피를 바꾸면 다시 만든다.
-지금 `method-bright.png`는 얼굴형 보정(2026-12-23)을 넣기 전에 만든 그림이다.
 
 ```sh
 ./scripts/make-method-samples.sh   # 예시 사진의 원본과 지금 방식별 결과를 같은 자리에서 자른다

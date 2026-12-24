@@ -110,9 +110,9 @@ nonisolated final class CorrectionPipeline: Sendable {
 | 얼굴형을 바꿀 때 픽셀이 어디서 오나 | `Classic/FaceWarp.swift`(순수 계산), 옮기는 것은 셰이더 `movePixels` |
 | 분석 크기(정지 사진 긴 변 1024, 실시간 640) | 각 provider(`MediaPipeSkinMaskProvider`, `MediaPipeLiveSkinMaskProvider`) |
 | 마스크를 기다리는 프레임 수(2), 답이 끊겼다고 보는 시간(0.5초) | `LiveCorrector`의 `maxWaiting`, `patience` |
-| classic 값(스무딩 반경, 디테일 반경, 질감 비율, 미백, 혈색, 샤픈) | `Classic/ClassicRecipe.swift`의 `standard` |
-| bright 값(classic의 스무딩·질감 + 음영 되돌리기 + 톤 일곱 값 + 얼굴형 두 값) | `Classic/ClassicRecipe.swift`의 `bright` |
-| 스무딩·음영·질감·미백·혈색은 마스크 안, 샤픈은 마스크 값이 0인 곳만, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 콧대 하이라이트는 `nose`, 윤곽은 마스크 안) | `Classic/`의 Metal 셰이더 |
+| classic 값(스무딩·디테일 반경, 질감 비율, 음영 되돌리기, 미백, 혈색, 콧대 하이라이트, 얼굴형 두 값) | `Classic/ClassicRecipe.swift`의 `standard` |
+| bright 값(미백·혈색 대신 톤 여섯 값, 나머지는 `standard`의 값을 그대로 쓴다) | `Classic/ClassicRecipe.swift`의 `bright` |
+| 스무딩·음영·질감·미백·혈색은 마스크 안, 톤은 사진 전체(얼굴 빛은 `face`, 입술은 `lips`, 윤곽은 마스크 안), 콧대 하이라이트는 `nose`, 얼굴형은 얼굴과 그 둘레 | `Classic/`의 Metal 셰이더 |
 | 방식과 얼굴 유무에 따른 분기 | `CorrectionPipeline`(정지 사진), `LiveCorrector`(실시간 미리보기) |
 
 - 카테고리·랜드마크 번호는 모델 카드에서 확인해 상수 한 곳에 둔다. 카테고리 번호는
@@ -129,11 +129,27 @@ nonisolated final class CorrectionPipeline: Sendable {
 - 중간 회색을 기준으로 벌리는 대비 곡선은 밝은 피부의 음영을 줄이고 어두운 피부를 더 어둡게 해서 쓰지 않는다.
 - 혈색을 세게 주면 보정하지 않는 눈가와 색이 갈라지므로, 값을 올릴 때는 눈가를 같이 본다.
 
+## classic과 bright는 색만 다르다 (2026-12-25)
+
+- 사용자 결정이다. classic의 색은 "그대로 하는데 나머지 보정 기능은 다 브라이트랑 똑같이" 해 달라고 했고, 그대로 둘 것이
+  무엇인지 묻자 "색깔(톤) 그대로"를 골랐다. 그래서 음영 되돌리기, 콧대 하이라이트, 얼굴형은 `standard`에 한 번만 적고 `bright`가
+  가져다 쓴다. 한쪽만 바꾸지 않는다. 다른 것은 색뿐이다. classic은 미백과 혈색, bright는 `tone`이다.
+- `contour`를 classic에 넣지 않은 것은 빠뜨린 것이 아니다. 그림자 올리기와 얼굴 빛이 누른 음영을 돌려주는 값이라, 두
+  빛이 없으면 넣어도 결과가 같다.
+- 콧대 하이라이트는 `Tone` 밖에 있다. `tone`이 있으면 얼굴 없는 사진도 바꾸기 때문에(파이프라인), 그 안에 두면 classic이
+  얼굴 없는 사진을 원본 그대로 돌려주지 못한다.
+- 샤픈은 없앴다. bright에는 처음부터 없었고 classic에서도 빼니 쓰는 방식이 없다. classic의 눈썹과 머리카락은 전보다 덜
+  또렷하다. 다시 필요하면 샤픈 단계를 지운 커밋을 되돌린다.
+- 색이 그대로인지는 앱 결과로 쟀다(인물 사진 두 장, 얼굴형을 뺀 결과, 부위별 평균색). 콧대를 뺀 15곳 중 14곳이
+  변경 전과 채널마다 0.4 안이고, 작은 사진의 아랫입술 한 곳만 파랑이 1.04 줄었다. 콧대는 1.4까지 밝아진다. 얼굴형까지 넣으면 밝기가 급하게 바뀌는 볼 한 곳이 2 달라지는데, 색이 아니라 픽셀이 옮겨진 것이다.
+- 음영을 되돌리면 볼의 옅은 점과 자국도 조금 더 보인다. bright와 같은 정도다.
+
 ## bright의 톤 (2026-12-21)
 
-- `tone`이 있는 레시피만 피부 단계 뒤에 `averageNearbySkin`과 `applyTone`을 돈다. `applyTone`의 순서는 빛(그림자 올리기와
-  얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기, 콧대 하이라이트다. classic은
-  `tone`이 `nil`이라 이 단계를 거치지 않는다(`classicIgnoresTheAreasOfTheTone`).
+- `applyTone`은 모든 레시피가 돈다. 순서는 빛(그림자 올리기와 얼굴 빛, 피부에서는 윤곽을 지키며), 입술, 노란 기 빼기, 콧대
+  하이라이트다. classic은 `tone`이 `nil`이라 앞의 세 단계가 0이고 하이라이트만 남는다(`classicIgnoresTheAreasOfTheTone`).
+- `averageNearbySkin`은 `contour`가 있는 레시피만 돈다. 없으면 반경도 0이라, 돌리면 격자가 사진 크기가 되어 프레임마다 너무
+  비싸다.
 - 그림자 올리기는 세 채널에 같은 비율을 곱하고, 얼굴 빛은 세 채널에 같은 값을 더한다. 목표 사진에서 배경과 옷은 색
   비율이, 피부는 붉은 기(r−g)의 크기가 그대로였기 때문이다. 그래서 bright의 피부는 원본보다 채도가
   낮다. classic에서 사용자가 싫어한 "허여멀건" 쪽이지만, bright는 사용자가 고른 목표가 그렇다.
@@ -161,7 +177,7 @@ nonisolated final class CorrectionPipeline: Sendable {
   - 스무딩이 콧대 옆 경계를 편다. `shadingAmount`는 고운 결보다 넓은 음영을 밝기로만 되돌린다. 색까지 되돌리거나
     스무딩 반경을 줄이면 볼의 붉은 얼룩이 살아난다(`shadingLeavesBlotchesOfColorEvenedOut`).
   - 두 빛은 밝은 픽셀일수록 작은 비율로 올려서 음영을 누른다. 피부가 밝을수록 심하다. `contour`는 빛의 양을 주변
-    피부 밝기로 정하고 그 위에 픽셀의 음영을 다시 얹는다(`brightKeepsTheShapeOfANose`). 음영을 고정 비율로 키우는
+    피부 밝기로 정하고 그 위에 픽셀의 음영을 다시 얹는다(`noseKeepsItsShape`). 음영을 고정 비율로 키우는
     방식은 계산해 보니 밝은 피부에 모자라고 어두운 피부에 지나쳐서 쓰지 않는다.
   - 한계(앱으로 잼, 2026-12-22): 콧대 굵기(밝고 어두운 한 주기가 짧은 변의 0.08배)의 음영은 가장 밝은 채널이
     0.70~0.76인 피부에서 원본의 0.81~0.86배 남는다. 흰색에 가까운 피부는 밝아질 여유가 없어 더 준다. 0.85, 0.90,
@@ -200,9 +216,9 @@ nonisolated final class CorrectionPipeline: Sendable {
   - 노란 기 빼기는 천장 기준으로 첫 쌍이 5, 이번 쌍이 2쯤을 요구한다. 화이트밸런스 차이일 수 있어 그대로 뒀다.
 - 그 사진들과 결과물은 저장소에 없고, 넣지 않는다(사용자 지시).
 
-## bright의 얼굴형 (2026-12-23)
+## 얼굴형 (bright 2026-12-23, classic 2026-12-25)
 
-- 사용자 결정이다("넣어줘"). 레시피의 `shape`가 있을 때만 맨 마지막에 `movePixels`가 돈다. classic과 얼굴 없는 사진은 이
+- 사용자 결정이다("넣어줘"). 레시피의 `shape`가 있을 때만 맨 마지막에 `movePixels`가 돈다. 얼굴 없는 사진은 이
   단계를 거치지 않는다(`pictureWithoutAFaceOrAShapeKeepsItsBytes`). 톤 뒤에 두므로 마스크와 지도는 원래 자리 그대로 쓴다.
 - 턱선은 3.3% 좁히고 눈은 가운데에서 6% 키운다. 두 사진의 랜드마크 거리로 맞췄고, 앱 코드로 계산한 광대·볼·턱의 폭과
   눈의 크기가 목표와 1% 안이다. 가운데로 갈수록 덜 움직여서 입은 1.3%, 콧방울은 0.7%만 좁아진다(`mouthMovesMuchLessThanTheJaw`). 안쪽 눈꼬리 사이는 목표보다 2% 좁다(눈을 가운데에서 키우기 때문).
@@ -215,9 +231,9 @@ nonisolated final class CorrectionPipeline: Sendable {
   픽셀이 없으므로 0으로 줄인다(`colorsComeFromInsideThePicture`).
 - 옮긴 픽셀은 둘레 16개로 섞는다(Catmull-Rom). 가까운 4개만 섞으면 눈썹과 속눈썹이 흐려진다(`fineLinesOnTheFaceStaySharp`).
 - 한계: 얼굴 옆의 곧은 선과 볼에 댄 손가락은 턱선과 함께 조금 휜다. 폭 1152 사진에서 가장 많이 움직인 곳이 6.4픽셀이다.
-- 확인은 좌표 계산과 그린 무늬로만 했다. 실제 사진에 건 모습은 아직 아무도 비교하지 않았고, 사용자가 iPhone에서 본다.
-  `method-bright.png`는 얼굴형을 넣기 전 결과다. `make-method-samples.sh`를 돌리면 얼굴형까지 들어간다.
-- 얼굴형을 넣은 뒤로 앱의 bright 결과는 원본과 픽셀 자리가 다르다. 부위별 색을 목표와 다시 비교하려면 `shape`를 뺀 결과로 한다.
+- 확인은 좌표 계산과 그린 무늬로 했고, 2026-12-25에 예시 인물 사진 두 장의 결과를 눈으로 봤다. 실제 카메라로 찍은 얼굴은
+  사용자가 iPhone에서 본다.
+- 얼굴형을 넣은 뒤로 앱의 결과는 원본과 픽셀 자리가 다르다. 부위별 색을 목표와 다시 비교하려면 `shape`를 뺀 결과로 한다.
 
 ## MediaPipe와 Metal 구현
 - 정지 사진은 running mode `.image`(CPU), 실시간은 `.liveStream`(GPU delegate)이다. 실시간 답이 CPU로는

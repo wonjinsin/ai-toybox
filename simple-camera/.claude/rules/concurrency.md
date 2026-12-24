@@ -152,6 +152,8 @@ paths:
   길다. 화면 프레임 수는 아직 비교하지 못했다. 얼굴이 잡힌 약 7초 동안 bright 22.0/s였는데 그때 카메라가 45ms마다
   보냈고, 이어서 잰 classic은 26.3/s였다. 순서를 바꾼 두 번째 bright 기록에는 얼굴이 없었다. 폰을 얼굴 앞에 든 채로
   두 방식을 번갈아 다시 잰다.
+- 위의 classic 값은 모두 2026-12-25 전의 것이다. 그날 classic에 톤 패스(콧대 하이라이트만)와 얼굴형 패스가 생기고 모든 방식에서 샤픈
+  패스가 없어졌다. 주변 피부 밝기 패스는 여전히 bright만 돈다. 바뀐 뒤의 속도는 실기기에서 재지 않았다.
 - 기록은 `xctrace record --instrument 'Points of Interest' --instrument 'Thermal State' --attach SimpleCamera`로 한다. 12초 기록이 26초에 끝났다.
   `Time Profiler`를 `--all-processes`로 함께 켜면 6분이 지나도 저장이 끝나지 않았다.
 - 모자란 프레임은 카메라가 덜 보낸 것으로 보인다(추정). 마스크를 물은 441프레임이 거의 다 화면에 나왔고, 프레임 도착은

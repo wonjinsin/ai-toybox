@@ -11,7 +11,7 @@ paths:
 |---|---|---|
 | `CorrectionMethod`, `ClassicRecipe` 같은 값 | 순수 테스트 | 시뮬레이터 |
 | `CorrectionPipeline` 분기 | `SkinMaskProvider` 대역 | 시뮬레이터 |
-| Metal 단계(마스크 밖 불변, 마스크 안 샤픈 없음) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
+| Metal 단계(마스크 밖 불변) | 고정 사진 + 미리 만든 마스크 | 시뮬레이터 |
 | `bright`의 톤 단계(전체, 얼굴, 입술, 콧대 하이라이트) | 단색 사진 + 미리 만든 지도, `BrightToneTests` | 시뮬레이터 |
 | 얼굴 윤곽(콧대 음영, 콧방울 경계, 색 얼룩, 아주 밝은 피부의 자국, 머리카락 옆, 콧구멍, 하이라이트) | 부드러운 줄무늬나 점을 그린 피부색 사진, `ShadingTests` | 시뮬레이터 |
 | 얼굴형(턱선과 눈이 움직이는 방향과 양, 접힘, 사진 밖 픽셀, 먼 픽셀 불변, 선명함) | 그린 얼굴 윤곽(`drawnFace`)과 자리를 색으로 적은 그림, `FaceWarpTests` | 시뮬레이터 |
@@ -51,8 +51,8 @@ paths:
 - `CompareSetExport`는 확인이 아니라 비교 세트와 카메라 방식 예시 그림을 만드는 도구다. `COMPARE_SET_DIR`가
   있을 때만 돈다(`scripts/export-compare-set.sh`, `scripts/make-method-samples.sh`). 실제 모델을 쓰지만 위 표의 통합 테스트로 세지 않는다.
 - Metal 단계 테스트는 레시피의 다른 단계를 0으로 두고 한 단계씩 본다. 피부 단계가 마스크 밖을
-  건드리지 않는다는 테스트는 샤픈을 0, 톤과 얼굴형을 `nil`로 둔다. 그 셋만 일부러 마스크 밖을 바꾸기 때문이다.
-  값까지 포함한 결과가 기준인 테스트(`BrightToneTests`, `ShadingTests`의 bright 테스트, 실제 피부색 테스트)는 앱의 레시피를 그대로 돌린다.
+  건드리지 않는다는 테스트는 콧대 하이라이트를 0, 톤과 얼굴형을 `nil`로 둔다. 그 셋은 스무딩 마스크를 따르지 않기 때문이다.
+  값까지 포함한 결과가 기준인 테스트(`BrightToneTests`, `ShadingTests`의 방식별 테스트, 실제 피부색 테스트)는 앱의 레시피를 그대로 돌린다.
 
 ```swift
 actor RecordingSkinMaskProvider: SkinMaskProvider {
