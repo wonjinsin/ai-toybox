@@ -42,6 +42,7 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
 `simple-camera/ios/`에서 실행한다. 이 맥의 Xcode에 로그인된 Apple 계정으로 서명하고 올린다.
 
 ```sh
+./scripts/fetch-models.sh   # 모델이 없어도 빌드는 되고 보정만 안 된다
 xcodegen generate
 xcodebuild archive -scheme SimpleCamera -destination 'generic/platform=iOS' \
   -archivePath build/SimpleCamera.xcarchive DEVELOPMENT_TEAM=<팀 ID> -allowProvisioningUpdates
