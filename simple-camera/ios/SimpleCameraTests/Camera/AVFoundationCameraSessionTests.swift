@@ -1,4 +1,4 @@
-import CoreMedia
+import AVFoundation
 import Testing
 
 @testable import SimpleCamera
@@ -27,5 +27,10 @@ struct AVFoundationCameraSessionTests {
     send(afterStop, at: 66)
 
     #expect(try await shown.next() === afterStop)
+  }
+
+  /// With the default priority the camera brightens faces by itself, and the preview does not.
+  @Test func photosKeepTheLightOfThePreview() {
+    #expect(AVFoundationCameraSession.photoSettings().photoQualityPrioritization == .speed)
   }
 }

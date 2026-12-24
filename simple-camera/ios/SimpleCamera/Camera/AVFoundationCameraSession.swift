@@ -72,9 +72,17 @@ nonisolated final class AVFoundationCameraSession: CameraSession,
           self.queue.async { self.inFlightCapture = nil }
         }
         self.inFlightCapture = delegate
-        self.photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: delegate)
+        self.photoOutput.capturePhoto(with: Self.photoSettings(), delegate: delegate)
       }
     }
+  }
+
+  /// Asks for the light the preview shows. By default the camera merges several shots and
+  /// brightens faces, and the correction would then brighten them a second time.
+  static func photoSettings() -> AVCapturePhotoSettings {
+    let settings = AVCapturePhotoSettings()
+    settings.photoQualityPrioritization = .speed
+    return settings
   }
 
   func connect(_ preview: PreviewFrames) {

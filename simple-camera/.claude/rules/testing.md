@@ -17,7 +17,7 @@ paths:
 | 얼굴형(턱선과 눈이 움직이는 방향과 양, 접힘, 사진 밖 픽셀, 먼 픽셀 불변, 선명함) | 그린 얼굴 윤곽(`drawnFace`)과 자리를 색으로 적은 그림, `FaceWarpTests` | 시뮬레이터 |
 | MediaPipe 마스크(얼굴 없음 → nil, 피부·눈·입술·배경 값, 얼굴 빛이 옅어지는 모양, 콧대 하이라이트 자리, 얼굴 윤곽과 눈 좌표) | 실제 모델 통합 테스트, `MediaPipeSkinMaskProviderTests`(마스크)와 `MediaPipeTasksTests`(모델 로드·카테고리 번호·입술과 얼굴 윤곽 랜드마크 번호)에만 | 시뮬레이터, 안 되면 실기기 |
 | 화면 모델(선택 기억, 결과 반영, 오류 상태) | 실제 파이프라인 + provider 대역 | 시뮬레이터 |
-| 실시간 보정(프레임과 마스크 짝, 답이 없을 때 마스크 없는 프레임, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지는 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
+| 실시간 보정(프레임과 마스크 짝, 답이 없을 때 마스크 없는 프레임, 기다리는 프레임 수, 방식 변경·정지 때 버림) | `LiveCorrector` + `RecordingLiveSkinMaskProvider`, 세션 정지와 촬영 설정은 `AVFoundationCameraSessionTests`(카메라 없이 되는 것만) | 시뮬레이터 |
 | 미리보기 그리기(덮어 채우기, 방향) | `PreviewDrawerTests`, 작은 프레임에 표시 점, 그리는 곳은 `MTKView`와 같은 `CAMetalLayer` drawable(픽셀 버퍼 텍스처는 위아래가 반대로 나온다) | 시뮬레이터 |
 | 카메라 미리보기·촬영, 프레임 수 | 직접 조작, Instruments | 실기기만 |
 
