@@ -37,6 +37,23 @@ xcrun swift-format lint --strict --recursive SimpleCamera SimpleCameraTests
   통과하고 실기기에서는 실패한다.
 - 카메라, 실시간 보정, 미리보기 프레임 수는 시뮬레이터로 확인할 수 없다. 실기기에서 확인한다.
 
+## TestFlight에 올리기
+
+`simple-camera/ios/`에서 실행한다. 이 맥의 Xcode에 로그인된 Apple 계정으로 서명하고 올린다.
+
+```sh
+xcodegen generate
+xcodebuild archive -scheme SimpleCamera -destination 'generic/platform=iOS' \
+  -archivePath build/SimpleCamera.xcarchive DEVELOPMENT_TEAM=<팀 ID> -allowProvisioningUpdates
+xcodebuild -exportArchive -archivePath build/SimpleCamera.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath build/upload -allowProvisioningUpdates
+```
+
+- 다시 올릴 때는 `project.yml`의 `CURRENT_PROJECT_VERSION`을 올린다. 같은 버전에 같은 빌드 번호는 받지 않는다.
+- App Store Connect에 `com.wonjinsin.SimpleCamera` 앱이 먼저 있어야 한다.
+- 우리 코드가 신고 대상 API(파일 날짜, 디스크 공간 등)를 새로 쓰면 `PrivacyInfo.xcprivacy`에 이유를 더한다.
+- TestFlight 빌드는 90일 뒤에 만료된다.
+
 ## 카메라 방식 예시 그림
 
 카메라 화면의 방식 줄(없음, classic, bright)은 앱에 넣어 둔 고정 사진을 보여 준다

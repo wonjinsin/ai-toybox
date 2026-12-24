@@ -43,9 +43,11 @@ SwiftUI 화면, AVFoundation 카메라, Metal과 Core Image 셰이더, MediaPipe
 - **성능:** iPhone 실기기에서 보정을 켠 미리보기가 초당 약 28프레임 (사용자 답, 2026-12-20: iPhone 13에서 28.2로 잰 것을 듣고 "일단 이정도면 될듯". 처음 기준은 30프레임 이상).
 - **저장:** 보정이 적용된 최종 이미지를 사진 보관함에 저장한다.
 - **이후 단계 (지금 화면에 넣지 않음):** 2단계 잡티 제거와 얼굴형 보정(`bright`에 묶인 것은 이미 들어갔다), 3단계 메이크업.
-- **범위 밖:** Android, 동영상 녹화, 서버, 계정, App Store 배포 준비.
+- **배포:** TestFlight에 올려 쓴다 (사용자 결정, 2026-12-24). App Store 공개 출시는 범위 밖이다.
+- **밖으로 나가는 데이터:** 앱 코드는 아무것도 보내지 않고, 사진은 기기에서 보정한다. MediaPipe는 성능과 사용량 통계를 Google에 보낸다(Google의 MediaPipe Tasks 개인정보 안내, 2026-12-24 확인).
+- **범위 밖:** Android, 동영상 녹화, 서버, 계정.
 - **금지:** 상용 앱의 LUT, 셰이더, 모델, 설정값, 화면 배치를 가져오지 않는다.
-- **미정:** 앱 이름. `simple-camera`는 작업명이다.
+- **앱 이름:** 심플 카메라 (사용자 결정, 2026-12-24). 코드와 폴더에서는 `SimpleCamera`, `simple-camera`를 쓴다.
 
 ## Brand Commitments
 
@@ -56,7 +58,7 @@ SwiftUI 화면, AVFoundation 카메라, Metal과 Core Image 셰이더, MediaPipe
 ## Evidence on Hand
 
 - 상용 앱 비교 조사 결과: `docs/harness-flow/specs/2026-12-12-simple-camera-beauty.md` (로컬 전용, git 제외)
-- 앱 아이콘은 겹친 사진 세 장이다 (사용자 선택, 2026-12-21). 원본은 `design/logo/fan/`에 있다. 앱 이름이 미정이라 글자 로고는 없다.
+- 앱 아이콘은 겹친 사진 세 장이다 (사용자 선택, 2026-12-21). 원본은 `design/logo/fan/`에 있다. 글자 로고는 없다.
 - 시안의 인물 사진은 Unsplash 예시 사진이며 시안 전용이다 (출처: `design/assets/CREDITS.md`).
 
 ## Product Principles
