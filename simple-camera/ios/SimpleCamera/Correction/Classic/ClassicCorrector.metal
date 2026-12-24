@@ -235,7 +235,7 @@ kernel void sharpenOutsideSkin(device const uchar4 *photo [[buffer(0)]],
   corrected[index] = premultipliedPixel(sharpened, source.a);
 }
 
-// Pass 4, only for recipes with a tone: how bright the skin around each cell of a coarse grid
+// Pass 4, only for recipes with a contour: how bright the skin around each cell of a coarse grid
 // over the picture is. Red is luma times skin weight and green the weight alone. Dividing them
 // only after the sampler blended cells keeps hair and background out of the mean.
 kernel void averageNearbySkin(device const uchar4 *corrected [[buffer(0)]],
@@ -265,10 +265,10 @@ kernel void averageNearbySkin(device const uchar4 *corrected [[buffer(0)]],
   nearby.write(float4(sum / (side * side), 0.0, 1.0), gid);
 }
 
-// Pass 5, only for recipes with a tone: light and colour for the whole picture, with extra
-// light on the face, more colour on the lips and a highlight on the nose. Works in place, since
-// no pixel looks at its neighbours. The textures are small and the sampler stretches them over
-// the picture.
+// Pass 5: the light and colour of the recipe's tone for the whole picture, with extra light on
+// the face and more colour on the lips, and the highlight on the nose, which needs no tone.
+// Amounts of 0 leave every byte as it is. Works in place, since no pixel looks at its neighbours.
+// The textures are small and the sampler stretches them over the picture.
 kernel void applyTone(device uchar4 *corrected [[buffer(0)]],
                       device const uchar *mask [[buffer(1)]],
                       constant ClassicParams &params [[buffer(2)]],

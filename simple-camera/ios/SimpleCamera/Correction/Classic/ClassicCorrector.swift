@@ -3,8 +3,8 @@ import Foundation
 import Metal
 
 /// Runs a recipe on the GPU: smoothing, shading, texture, whitening and rosiness where
-/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere and
-/// its shape on faces.
+/// the skin mask is set, sharpening only where it is 0, then the recipe's tone everywhere, its
+/// highlight on noses and its shape on faces.
 nonisolated final class ClassicCorrector: Sendable {
   /// `nil` when this device has no Metal; `render` then throws `.renderFailed`.
   private let kernels: Kernels?
@@ -47,10 +47,8 @@ nonisolated final class ClassicCorrector: Sendable {
     try pass.run(
       kernels.sharpenOutsideSkin, buffers: [photoBuffer, maskBuffer, correctedBuffer],
       params: &params)
-    if recipe.tone != nil {
-      try kernels.runTone(
-        pass, on: correctedBuffer, mask: mask, skinWeight: maskBuffer, params: &params)
-    }
+    try kernels.runTone(
+      pass, on: correctedBuffer, mask: mask, skinWeight: maskBuffer, params: &params)
 
     // The CGContext reads photoBuffer, so the result has to end up there.
     if let warp = recipe.warp(of: mask, width: width, height: height) {
@@ -173,7 +171,7 @@ extension ClassicCorrector {
         ClassicCorrector.pixelRadius(recipe.tone?.contourRadius ?? 0, width: width, height: height))
       coolness = recipe.tone?.coolness ?? 0
       lipDepth = recipe.tone?.lipDepth ?? 0
-      noseLight = recipe.tone?.noseLight ?? 0
+      noseLight = recipe.noseLight
     }
   }
 
@@ -224,13 +222,33 @@ extension ClassicCorrector {
       self.unpackFrame = unpackFrame
     }
 
-    /// Encodes the passes for a recipe's tone after the skin passes wrote `corrected`.
-    /// `skinWeight` is `mask` drawn at the picture's size. The weights of the face, lips and
-    /// nose stay at their own size, since the GPU stretches them.
+    /// Encodes the passes for a recipe's tone and nose highlight after the skin passes wrote
+    /// `corrected`. `skinWeight` is `mask` drawn at the picture's size. The weights of the face,
+    /// lips and nose stay at their own size, since the GPU stretches them.
     func runTone(
       _ pass: PassEncoder, on corrected: any MTLBuffer, mask: SkinMask?,
       skinWeight: any MTLBuffer, params: inout ClassicParams
     ) throws {
+      // Only `contour` reads the skin nearby. Without it the radius is unset, and the grid would
+      // be as fine as the picture.
+      let nearby =
+        params.contour == 0
+        ? try weightTexture(of: nil)
+        : try nearbySkin(pass, in: corrected, skinWeight: skinWeight, params: &params)
+      try pass.run(
+        applyTone, buffers: [corrected, skinWeight],
+        textures: [
+          weightTexture(of: mask?.face), weightTexture(of: mask?.lips),
+          weightTexture(of: mask?.nose), nearby,
+        ],
+        params: &params)
+    }
+
+    /// Encodes the pass that writes how bright the skin around each cell of a coarse grid is.
+    private func nearbySkin(
+      _ pass: PassEncoder, in corrected: any MTLBuffer, skinWeight: any MTLBuffer,
+      params: inout ClassicParams
+    ) throws -> any MTLTexture {
       // Cells a third of the radius apart are close enough to blend without steps.
       let cell = max(1, Int(params.contourRadius) / 3)
       let grid = PassEncoder(
@@ -245,13 +263,7 @@ extension ClassicCorrector {
       }
       try grid.run(
         averageNearbySkin, buffers: [corrected, skinWeight], textures: [nearby], params: &params)
-      try pass.run(
-        applyTone, buffers: [corrected, skinWeight],
-        textures: [
-          weightTexture(of: mask?.face), weightTexture(of: mask?.lips),
-          weightTexture(of: mask?.nose), nearby,
-        ],
-        params: &params)
+      return nearby
     }
 
     /// Encodes the pass that writes the pixels of `corrected` to `moved` where `warp` puts them.

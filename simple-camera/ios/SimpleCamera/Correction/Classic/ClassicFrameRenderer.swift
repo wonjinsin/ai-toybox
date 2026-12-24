@@ -60,10 +60,8 @@ nonisolated final class ClassicFrameRenderer {
     try pass.run(
       kernels.sharpenOutsideSkin, buffers: [buffers.photo, buffers.mask, buffers.corrected],
       params: &params)
-    if recipe.tone != nil {
-      try kernels.runTone(
-        pass, on: buffers.corrected, mask: mask, skinWeight: buffers.mask, params: &params)
-    }
+    try kernels.runTone(
+      pass, on: buffers.corrected, mask: mask, skinWeight: buffers.mask, params: &params)
     var finished = buffers.corrected
     if let warp = recipe.warp(of: mask, width: width, height: height) {
       // The passes above are done with the packed frame, so its buffer takes the moved pixels.

@@ -23,14 +23,14 @@ struct ClassicCorrectorTests {
   /// The standard smoothing with the later stages set as given, so each test sees one stage.
   private func recipe(
     texture: Float = 0, shading: Float = 0, whitening: Float = 0, rosiness: Float = 0,
-    sharpen: Float = 0
+    sharpen: Float = 0, noseLight: Float = 0
   ) -> ClassicRecipe {
     ClassicRecipe(
       smoothingRadius: ClassicRecipe.standard.smoothingRadius,
       smoothingEpsilon: ClassicRecipe.standard.smoothingEpsilon,
       detailRadius: ClassicRecipe.standard.detailRadius, textureAmount: texture,
       shadingAmount: shading, whiteningAmount: whitening, rosinessAmount: rosiness,
-      sharpenAmount: sharpen, tone: nil)
+      sharpenAmount: sharpen, tone: nil, noseLight: noseLight)
   }
 
   /// Sharpening is the one stage meant to reach outside skin, so it is off here.
@@ -214,6 +214,40 @@ struct ClassicCorrectorTests {
     for index in plainPixels.indices where skin.contains((index / 4) % width) {
       #expect(sharpenedPixels[index] == plainPixels[index])
     }
+  }
+
+  /// The highlight belongs to the shape of a face, so a recipe that keeps the colours of the
+  /// picture may have it too.
+  @Test func noseGetsItsHighlightWithoutATone() async throws {
+    let photo = try fixturePhoto("portrait")
+    let half = try halfMask(width: photo.width, height: photo.height)
+
+    let result = try await ClassicCorrector()
+      .render(photo, mask: SkinMask(image: half, nose: half), recipe: recipe(noseLight: 0.2))
+
+    let plain = try await ClassicCorrector()
+      .render(photo, mask: SkinMask(image: half), recipe: recipe())
+    let before = averageColor(try rgbaPixels(of: plain), width: photo.width, at: Self.rightCheek)
+    let after = averageColor(try rgbaPixels(of: result), width: photo.width, at: Self.rightCheek)
+    #expect(luma(after) > luma(before) + Double(brighterBy))
+    #expect(saturation(after) < saturation(before))
+  }
+
+  @Test func noseHighlightLeavesTheRestOfThePictureAlone() async throws {
+    let photo = try fixturePhoto("portrait")
+    let nothing = try halfMask(width: photo.width, height: photo.height, skin: 0)
+    let half = try halfMask(width: photo.width, height: photo.height)
+
+    let result = try await ClassicCorrector()
+      .render(photo, mask: SkinMask(image: nothing, nose: half), recipe: recipe(noseLight: 0.2))
+
+    let before = try rgbaPixels(of: photo)
+    let after = try rgbaPixels(of: result)
+    let beside = 0..<(photo.width / 2 - 2)  // Away from the soft edge of the weight.
+    #expect(
+      before.indices.allSatisfy {
+        !beside.contains(($0 / 4) % photo.width) || after[$0] == before[$0]
+      })
   }
 
   /// Texture restores what smoothing took; where smoothing left the pixel alone (busy detail),
